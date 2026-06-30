@@ -1,0 +1,959 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Relations | litkb</title>
+<meta name="description" content="Mechanistic relationships between claims — established links derived from the claim graph, plus literature-grounded potential mechanisms inferred by your configured model.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..700&family=Newsreader:ital,opsz,wght@0,6..72,300..600;1,6..72,300..600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/styles.css?v=final-20260615">
+<style>
+  /* ---- relations page (scoped) ---- */
+  .rel-toolbar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:18px 0 6px}
+  .rel-toolbar .grow{flex:1 1 auto}
+  .rel-status{font-family:var(--mono);font-size:.72rem;color:var(--ink-soft);line-height:1.5}
+  .rel-status.err{color:var(--due-red)}
+  .rel-status.ok{color:var(--ok)}
+  .local-prompt{margin:10px 0 8px}
+  .local-prompt label{display:block;font-family:var(--mono);font-size:.6rem;letter-spacing:.14em;color:var(--ink-soft);margin-bottom:6px}
+  .local-prompt textarea{width:100%;min-height:64px;resize:vertical;background:var(--card);border:1.5px solid var(--rule);color:var(--ink);font:inherit;font-size:.92rem;line-height:1.5;padding:10px 12px}
+  .local-prompt textarea:focus{outline:2px solid var(--stamp);outline-offset:2px}
+
+  .claim-select{margin:14px 0 10px;border:1.5px solid var(--rule);background:var(--card)}
+  .claim-select summary{cursor:pointer;list-style:none;padding:12px 16px;font-family:var(--mono);font-size:.66rem;letter-spacing:.1em;color:var(--ink-soft)}
+  .claim-select summary::-webkit-details-marker{display:none}
+  .claim-select summary::before{content:"▸";color:var(--stamp);margin-right:8px}
+  .claim-select[open] summary::before{content:"▾"}
+  .claim-select summary b{color:var(--ink)}
+  .claim-select .cs-body{padding:12px 16px 14px;border-top:1px solid var(--rule)}
+  .claim-select .cs-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+  .claim-select .cs-actions button{font-family:var(--mono);font-size:.62rem;letter-spacing:.1em;background:transparent;border:1.5px solid var(--rule);color:var(--ink-soft);padding:7px 10px;cursor:pointer}
+  .claim-select .cs-actions button:hover{border-color:var(--stamp);color:var(--ink)}
+  .claim-select .cs-actions input{flex:1 1 220px;min-width:160px;background:var(--manila);border:1.5px solid var(--rule);color:var(--ink);font-family:var(--mono);font-size:.66rem;padding:8px 10px}
+  .claim-select .cs-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:8px;max-height:260px;overflow:auto;padding-right:4px}
+  .claim-select .cs-item{display:grid;grid-template-columns:22px 1fr;gap:8px;align-items:start;border:1px solid var(--rule);background:var(--manila);padding:8px 9px}
+  .claim-select .cs-item input{margin-top:2px;accent-color:var(--stamp)}
+  .claim-select .cs-id{font-family:var(--mono);font-size:.56rem;letter-spacing:.08em;color:var(--stamp);margin-bottom:3px}
+  .claim-select .cs-text{font-family:var(--body);font-size:.82rem;line-height:1.35;color:var(--ink)}
+  .claim-select .cs-note{font-family:var(--mono);font-size:.6rem;color:var(--ink-soft);margin-top:10px}
+
+  .stat-row{display:flex;flex-wrap:wrap;gap:14px;margin:20px 0 6px}
+  .stat{background:var(--card);border:2px solid var(--ink);padding:14px 18px;min-width:120px}
+  .stat .n{font-family:var(--display);font-size:2.1rem;font-weight:600;line-height:1}
+  .stat .k{font-family:var(--mono);font-size:.62rem;letter-spacing:.16em;color:var(--ink-soft);margin-top:6px}
+  .stat.existing .n{color:var(--ok)} .stat.potential .n{color:var(--ember)} .stat.muted .n{color:var(--ink-soft)}
+
+  /* excluded descriptive/method claims roster (Q2 transparency) */
+  .desc-roster{margin-top:16px;border:1.5px solid var(--rule);background:var(--card)}
+  .desc-roster summary{cursor:pointer;list-style:none;padding:12px 16px;font-family:var(--mono);font-size:.66rem;letter-spacing:.1em;color:var(--ink-soft)}
+  .desc-roster summary::-webkit-details-marker{display:none}
+  .desc-roster summary::before{content:"▸ ";color:var(--stamp)}
+  .desc-roster[open] summary::before{content:"▾ "}
+  .desc-roster summary b{color:var(--ink)}
+  .desc-roster .body{padding:0 16px 14px;border-top:1px solid var(--rule)}
+  .desc-roster .hint{font-family:var(--body);font-size:.84rem;color:var(--ink-soft);line-height:1.5;margin:12px 0}
+  .desc-item{padding:10px 0;border-bottom:1px dotted var(--rule);font-family:var(--body)}
+  .desc-item:last-child{border-bottom:none}
+  .desc-item .s{font-family:var(--display);font-size:.96rem;color:var(--ink);line-height:1.35}
+  .desc-item .why{font-family:var(--mono);font-size:.6rem;letter-spacing:.04em;color:var(--ink-soft);margin-top:4px}
+  .desc-item .why .tag{border:1px solid var(--rule);padding:1px 6px;margin-right:6px;color:var(--stamp)}
+
+  .filterbar{display:flex;flex-wrap:wrap;gap:8px;margin:22px 0 10px;border-bottom:2px solid var(--rule);padding-bottom:12px}
+  .filterbar button{
+    font-family:var(--mono);font-size:.66rem;letter-spacing:.12em;cursor:pointer;
+    background:transparent;border:1.5px solid var(--rule);color:var(--ink-soft);padding:8px 13px;transition:all .15s var(--ease)}
+  .filterbar button:hover{border-color:var(--stamp);color:var(--ink)}
+  .filterbar button.sel{border-color:var(--ink);background:var(--ink);color:var(--card)}
+
+  .legend{display:flex;flex-wrap:wrap;gap:16px;margin:4px 0 0;font-family:var(--mono);font-size:.64rem;letter-spacing:.06em;color:var(--ink-soft)}
+  .legend i{display:inline-block;width:26px;height:0;vertical-align:middle;margin-right:7px}
+  .legend i.ex{border-top:3px solid var(--ok)}
+  .legend i.po{border-top:3px dashed var(--ember)}
+  .legend i.br{width:11px;height:11px;border:0;border-radius:50%;background:var(--stamp);vertical-align:-1px}
+
+  /* relation card */
+  .rel-list{margin-top:18px;display:flex;flex-direction:column;gap:16px}
+  .rel-card{background:var(--card);border:2px solid var(--ink);border-left-width:6px;padding:16px 18px;position:relative}
+  .rel-card.existing{border-left-color:var(--ok)}
+  .rel-card.potential{border-left-color:var(--ember);border-style:dashed;border-left-style:solid}
+  .rel-card .badge{
+    position:absolute;top:14px;right:16px;font-family:var(--mono);font-size:.58rem;letter-spacing:.12em;
+    padding:4px 9px;border:1.5px solid currentColor;border-radius:2px;text-transform:uppercase}
+  .rel-card.existing .badge{color:var(--ok)}
+  .rel-card.potential .badge{color:var(--ember);border-style:dashed}
+
+  /* novelty chip for potential predictions (Q3) */
+  .nov{display:inline-block;font-family:var(--mono);font-size:.56rem;letter-spacing:.1em;padding:3px 8px;border:1px solid currentColor;border-radius:2px;text-transform:uppercase;margin-left:8px;vertical-align:1px}
+  .nov.established{color:var(--ok)}
+  .nov.extension{color:var(--stamp)}
+  .nov.speculative{color:var(--ember)}
+
+  /* explicit link/path diagram (Q1) */
+  .pathstrip{margin:6px 0 2px;border:1px solid var(--rule);background:var(--manila);padding:6px 8px;overflow-x:auto}
+  .pathstrip svg{display:block;min-width:520px;width:100%;height:auto}
+  .ps-node rect{fill:var(--card);stroke:var(--ink);stroke-width:1.5}
+  .ps-node.bridge rect{fill:var(--stamp);stroke:var(--ink);stroke-width:2}
+  .ps-node.mediator rect{fill:var(--manila-deep);stroke:var(--stamp);stroke-width:2;stroke-dasharray:none}
+  .ps-node text{font-family:var(--mono);font-size:11px;fill:var(--ink)}
+  .ps-node .sub{font-family:var(--mono);font-size:8px;fill:var(--ink-soft);letter-spacing:.06em}
+  .ps-edge{stroke:var(--ink);stroke-width:1.6;fill:none}
+  .ps-edge.po{stroke:var(--ember);stroke-dasharray:5 4}
+  .ps-edge-lab{font-family:var(--mono);font-size:8.5px;fill:var(--ink-soft)}
+
+  .rel-mech{margin-top:12px;font-family:var(--body);font-size:.96rem;color:var(--ink);line-height:1.5}
+  .rel-mech .lab{font-family:var(--mono);font-size:.6rem;letter-spacing:.14em;color:var(--ink-soft);display:block;margin-bottom:3px}
+  .rel-test{margin-top:10px;font-family:var(--body);font-size:.9rem;color:var(--ink);line-height:1.5;border-left:3px solid var(--ember);padding:2px 0 2px 12px}
+  .rel-test .lab{font-family:var(--mono);font-size:.58rem;letter-spacing:.12em;color:var(--ember);display:block;margin-bottom:3px}
+  .rel-meta{margin-top:10px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;font-family:var(--mono);font-size:.62rem;color:var(--ink-soft)}
+  .rel-meta .src{padding:2px 7px;border:1px solid var(--rule)}
+  .rel-meta .src.llm{color:var(--stamp);border-color:var(--stamp)}
+  .conf{display:inline-flex;align-items:center;gap:6px}
+  .conf .bar{width:54px;height:5px;background:var(--manila-deep);border:1px solid var(--rule)}
+  .conf .bar i{display:block;height:100%;background:var(--stamp)}
+
+  /* per-endpoint literature (Q4) */
+  .lit{margin-top:12px;border-top:1px dashed var(--rule);padding-top:10px}
+  .lit .lab{font-family:var(--mono);font-size:.58rem;letter-spacing:.12em;color:var(--ink-soft);display:block;margin-bottom:7px}
+  .lit-col{margin:0 0 8px}
+  .lit-col > .ep{font-family:var(--mono);font-size:.6rem;color:var(--ink);margin-bottom:3px}
+  .lit-col > .ep b{color:var(--stamp)}
+  .lit-ref{font-family:var(--body);font-size:.82rem;color:var(--ink-soft);line-height:1.4;padding:2px 0 2px 12px;border-left:2px solid var(--rule)}
+  .lit-ref a{color:var(--stamp);text-decoration:none;border-bottom:1px dotted var(--stamp)}
+  .lit-ref .yr{font-family:var(--mono);font-size:.58rem;color:var(--ink-soft)}
+  .lit-ref .ti{border:1px solid var(--rule);padding:0 4px;font-family:var(--mono);font-size:.54rem;margin-left:6px}
+  .lit-note{font-family:var(--body);font-size:.78rem;color:var(--ink-soft);font-style:italic;margin-top:4px}
+
+  /* svg graph */
+  .graph-wrap{margin-top:24px;border:2px solid var(--ink);background:var(--card);padding:8px}
+  .graph-wrap svg{display:block;width:100%;height:auto}
+  .graph-wrap .gnode circle{fill:var(--manila);stroke:var(--ink);stroke-width:1.5;cursor:pointer;transition:fill .15s,stroke-width .15s}
+  .graph-wrap .gnode:hover circle{fill:var(--stamp)}
+  .graph-wrap .gnode.focus circle{fill:var(--stamp);stroke-width:3}
+  .graph-wrap .gnode.dim{opacity:.28}
+  .graph-wrap .gnode text{font-family:var(--mono);font-size:9px;fill:var(--ink)}
+  .graph-wrap .gnode .glab{font-family:var(--mono);font-size:8.5px;fill:var(--ink-soft)}
+  .graph-edge.ex{stroke:var(--ok);stroke-width:1.6;fill:none;opacity:.75}
+  .graph-edge.po{stroke:var(--ember);stroke-width:1.4;stroke-dasharray:5 4;fill:none;opacity:.75}
+  .graph-edge.dim{opacity:.12}
+  .graph-hint{font-family:var(--mono);font-size:.62rem;color:var(--ink-soft);padding:6px 4px 2px}
+
+  .empty{background:var(--card);border:2px dashed var(--rule);padding:34px 24px;text-align:center;color:var(--ink-soft);font-family:var(--body)}
+  .empty h3{font-family:var(--display);color:var(--ink);margin:0 0 8px;font-weight:600}
+  .empty a{color:var(--stamp)}
+  .spin{display:inline-block;width:13px;height:13px;border:2px solid var(--rule);border-top-color:var(--stamp);border-radius:50%;animation:relspin .8s linear infinite;vertical-align:-2px;margin-right:7px}
+  @keyframes relspin{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+
+<nav class="bar">
+  <a class="logo" href="index.html"><b id="brand">litkb</b><span id="tagline">DOMAIN-NEUTRAL EVIDENCE ATLAS</span></a>
+  <div class="navlinks">
+    <a href="index.html">BROWSE</a>
+    <a href="search.html">SEARCH</a>
+    <a href="ingest.html">INGEST</a>
+    <a href="review.html">REVIEW</a>
+    <a href="relations.html" aria-current="page">RELATIONS</a>
+    <a href="reader.html?id=1&v=final-20260615">READING ROOM</a>
+    <a href="settings.html">SETTINGS</a>
+  </div>
+  <button class="lamp-toggle" title="Toggle after-hours light (L)">LIGHT</button>
+  <button class="auth-logout" onclick="logout()">退出登录</button>
+</nav>
+
+<div class="shell">
+  <p class="label">SHELF C | THE MECHANISM DESK</p>
+  <h1 class="reveal in">Relations between claims</h1>
+  <p class="intro">
+    两类作用机制并排呈现:<b>已有作用机制</b>直接从已入库 claim 的实体图谱推导(共享主体/结果、或首尾相接的因果链);
+    <b>潜在作用机制</b>由你在 <a href="settings.html">Settings</a> 中配置的模型推断——它读取已审核 claim,
+    提出尚未被直接证据连接、但具备机制学合理性的<b>可证伪假说</b>,并标注其在文献中的新颖度。
+    仅<b>机制性</b> claim 参与推断;<b>方法/描述型</b> claim(如「某探针用于测量某指标」)不表达机制,会被单列排除。
+    每条关系都<b>回链到支撑文献</b>。
+  </p>
+
+  <div class="rel-toolbar">
+    <button class="btn primary" id="analyzeBtn">⚗ 用模型分析潜在机制</button>
+    <button class="btn quiet" id="clearLlmBtn" hidden>清除模型结果</button>
+    <span class="grow"></span>
+    <span class="rel-status" id="status">读取已审核 claim 中…</span>
+  </div>
+  <div class="local-prompt">
+    <label for="localPrompt">局部提示词(附加约束;不会覆盖内置的「拒绝空泛预测」规则)</label>
+    <textarea id="localPrompt" spellcheck="false">优先连接同一分子、通路、细胞器接触位点或表型邻近的 claim。每条预测必须给出具体中介分子/结构与可证伪的实验判读;凡只能写出「提供新视角/可能相关/值得研究」之类空话的关系,一律不要输出。</textarea>
+  </div>
+
+  <details class="claim-select" id="claimSelect" open hidden>
+    <summary>参与分析的 claim: <b id="claimSelectCount">0 / 0</b> 条，默认全选</summary>
+    <div class="cs-body">
+      <div class="cs-actions">
+        <button type="button" id="selectAllClaims">全选</button>
+        <button type="button" id="clearAllClaims">清空</button>
+        <input id="claimSearch" type="search" placeholder="筛选 claim / subject / outcome">
+      </div>
+      <div class="cs-list" id="claimSelectList"></div>
+      <div class="cs-note">取消勾选后，已有机制关系和模型分析都会只使用已选 claim。</div>
+    </div>
+  </details>
+
+  <div class="stat-row" id="statRow" hidden>
+    <div class="stat"><div class="n" id="stClaims">0</div><div class="k">机制性 CLAIM</div></div>
+    <div class="stat existing"><div class="n" id="stExisting">0</div><div class="k">已有作用机制</div></div>
+    <div class="stat potential"><div class="n" id="stPotential">0</div><div class="k">潜在作用机制</div></div>
+    <div class="stat muted"><div class="n" id="stDesc">0</div><div class="k">已排除(方法/描述)</div></div>
+  </div>
+
+  <details class="desc-roster" id="descRoster" hidden>
+    <summary>被排除的<b>方法 / 描述型</b> claim:<b id="descCount">0</b> 条 — 它们不表达作用机制,不参与潜在机制推断(点击展开查看原因)</summary>
+    <div class="body">
+      <p class="hint">这些 claim 描述的是<b>检测手段、定义或指标面板</b>(例如「TMRM 是一种测量线粒体膜电位的荧光方法」),
+        它们没有「主体—方向—结果」式的因果机制,若拿去做机制预测会得到牵强的关联。系统据证据类型
+        (<span class="mono">detection_method / measurement_panel</span>)或文本特征将其识别并单列于此,保证留作机制推断的输入是干净的。</p>
+      <div id="descList"></div>
+    </div>
+  </details>
+
+  <div class="filterbar" id="filterbar" hidden>
+    <button data-f="all" class="sel">全部</button>
+    <button data-f="existing">已有作用机制</button>
+    <button data-f="potential">潜在作用机制</button>
+    <span style="flex:1 1 auto"></span>
+    <button data-toggle="graph" id="graphToggle">▤ 关系图</button>
+  </div>
+  <div class="legend" id="legend" hidden>
+    <span><i class="ex"></i>已有作用机制(已确证 / 直接支持)</span>
+    <span><i class="po"></i>潜在作用机制(模型推断 · 待验证)</span>
+    <span><i class="br"></i>桥接 / 中介节点</span>
+  </div>
+
+  <div class="graph-wrap" id="graphWrap" hidden></div>
+
+  <div id="mount"></div>
+</div>
+
+<footer class="foot">
+  <span id="foot-left">2026 | the litkb reading room</span>
+  <span id="foot-right">MECHANISM MAP OVER THE REVIEWED SNAPSHOT</span>
+</footer>
+
+<script src="assets/app.js?v=final-20260615"></script>
+<script src="assets/llm.js?v=final-20260615"></script>
+<script>
+(function () {
+  "use strict";
+  const mount    = document.getElementById("mount");
+  const statusEl = document.getElementById("status");
+  const statRow  = document.getElementById("statRow");
+  const filterbar= document.getElementById("filterbar");
+  const legend   = document.getElementById("legend");
+  const graphWrap= document.getElementById("graphWrap");
+  const analyzeBtn = document.getElementById("analyzeBtn");
+  const clearLlmBtn= document.getElementById("clearLlmBtn");
+  const graphToggle= document.getElementById("graphToggle");
+  const descRoster = document.getElementById("descRoster");
+  const claimSelect = document.getElementById("claimSelect");
+  const claimSelectCount = document.getElementById("claimSelectCount");
+  const claimSelectList = document.getElementById("claimSelectList");
+  const claimSearch = document.getElementById("claimSearch");
+  const selectAllClaims = document.getElementById("selectAllClaims");
+  const clearAllClaims = document.getElementById("clearAllClaims");
+
+  const MAX_LLM_CLAIMS = 40;      // cap claims sent to the model
+  const MAX_EVID_IN_PROMPT = 2;   // papers per claim fed into the prompt
+  const LLM_CACHE_KEY = "litkb.relations.llm.v2";
+
+  let CLAIMS = [];                // all reviewed claims
+  let ALL_MECH_CLAIMS = [];       // full mechanistic set before claim selection
+  let MECH_CLAIMS = [];           // mechanistic-only (input to links + LLM)
+  let DESC_CLAIMS = [];           // excluded method/descriptive claims (with reason)
+  let CLAIM_BY_ID = {};
+  let SELECTED_CLAIM_IDS = new Set();
+  let REL_EXISTING = [];          // deterministic links over MECH_CLAIMS
+  let ALL_REL_LLM = [];           // cached/model links before selection filtering
+  let REL_LLM = [];               // model links (validated)
+  let LAST_REJECTED = 0;          // count of model relations dropped by validation
+  let FILTER = "all";
+  let showGraph = false;
+  let focusNode = null;           // graph focus (claim_id) for neighborhood highlight
+
+  function setStatus(msg, kind) {
+    statusEl.className = "rel-status" + (kind ? " " + kind : "");
+    statusEl.innerHTML = msg;
+  }
+  function esch(s){ return (window.esc ? esc(s) : String(s==null?"":s)); }
+
+  /* ============================================================
+   * Q2 — classify claims: mechanistic vs descriptive/method
+   * Primary signal: backend `mechanistic` (from evidence_type).
+   * Fallback when null: text heuristic that catches definitional /
+   * measurement statements WITHOUT catching real "X relates to Y"
+   * organelle/pathway claims.
+   * ============================================================ */
+  const DESC_EVIDENCE_KINDS = { detection_method: 1, measurement_panel: 1 };
+  // definitional / method patterns (zh + en)
+  const RE_METHOD_ZH = /是一种(.*?)(方法|技术|手段|探针|染料|试剂|检测|测定|测量|工具|读出|报告)/;
+  const RE_MEASURE_ZH = /(用于|可用于|用来|用作)(测量|检测|定量|测定|表征|评估|监测|可视化|标记|报告|成像)/;
+  const RE_METHOD_EN = /\b(is|are|as)\s+(a|an)?\s*\w*\s*(method|assay|technique|tool|probe|dye|stain|reporter|readout|indicator|marker panel)\b/i;
+  const RE_MEASURE_EN = /\b(used to|to)\s+(measure|detect|quantif|assess|visuali|report|image|stain|label|monitor)/i;
+
+  function looksDescriptive(c) {
+    const stmt = String(c.statement || "");
+    const dir  = String(c.direction || "").toLowerCase();
+    const noncausal = (!dir || dir === "relates to" || dir === "has no clear effect on");
+    const hitsText = RE_METHOD_ZH.test(stmt) || RE_MEASURE_ZH.test(stmt) ||
+                     RE_METHOD_EN.test(stmt) || RE_MEASURE_EN.test(stmt);
+    // descriptive only if it both (a) lacks a causal direction and (b) reads like a method/definition
+    return noncausal && hitsText;
+  }
+  function classifyClaim(c) {
+    const kinds = Array.isArray(c.evidence_kinds) ? c.evidence_kinds : [];
+    const allDesc = kinds.length > 0 && kinds.every(function (k){ return DESC_EVIDENCE_KINDS[k]; });
+    const anyDesc = kinds.some(function (k){ return DESC_EVIDENCE_KINDS[k]; });
+    if (c.mechanistic === true)  return { mech: true,  reason: "" };
+    if (c.mechanistic === false) return { mech: false, reason: "证据类型为方法/描述型(detection_method / measurement_panel)" };
+    // backend gave no signal → use evidence_kinds, then text heuristic
+    if (allDesc) return { mech: false, reason: "证据类型为方法/描述型(" + kinds.join(", ") + ")" };
+    if (looksDescriptive(c)) return { mech: false, reason: "文本特征为方法/定义陈述(无「主体→结果」因果方向)" + (anyDesc ? " · 含描述型证据" : "") };
+    return { mech: true, reason: "" };
+  }
+
+  /* ---------- entity normalisation + deterministic links ---------- */
+  function norm(s) {
+    return String(s == null ? "" : s).toLowerCase()
+      .replace(/[\u2010-\u2015]/g, "-")
+      .replace(/[^a-z0-9\u4e00-\u9fff]+/g, " ")
+      .trim();
+  }
+  function entMatch(a, b) {
+    a = norm(a); b = norm(b);
+    if (!a || !b) return false;
+    if (a === b) return true;
+    if (a.length >= 4 && b.length >= 4 && (a.indexOf(b) >= 0 || b.indexOf(a) >= 0)) return true;
+    return false;
+  }
+  function shortStmt(c) {
+    return c.statement || ((c.subject || "?") + " " + (c.direction || "→") + " " + (c.outcome || "?"));
+  }
+  function deterministicLinks(claims) {
+    const out = [];
+    const seen = {};
+    for (let i = 0; i < claims.length; i++) {
+      for (let j = i + 1; j < claims.length; j++) {
+        const A = claims[i], B = claims[j];
+        // Skip if both claims have the same subject AND outcome (essentially duplicates)
+        if (entMatch(A.subject, B.subject) && entMatch(A.outcome, B.outcome)) continue;
+        // Deduplicate: one link per pair
+        const pairKey = [A.claim_id, B.claim_id].sort().join("·");
+        if (seen[pairKey]) continue;
+        if (entMatch(A.outcome, B.subject)) {
+          seen[pairKey] = true;
+          out.push(mkLink(A, B, "existing", "graph",
+            "因果衔接:「" + (A.outcome || "") + "」既是 " + A.claim_id + " 的结果,又是 " + B.claim_id + " 的作用主体,构成机制链。",
+            "->", { bridge: A.outcome || B.subject }));
+          continue;
+        }
+        if (entMatch(B.outcome, A.subject)) {
+          seen[pairKey] = true;
+          out.push(mkLink(B, A, "existing", "graph",
+            "因果衔接:「" + (B.outcome || "") + "」既是 " + B.claim_id + " 的结果,又是 " + A.claim_id + " 的作用主体,构成机制链。",
+            "->", { bridge: B.outcome || A.subject }));
+          continue;
+        }
+        let shared = null;
+        if (entMatch(A.subject, B.subject)) shared = A.subject || B.subject;
+        else if (entMatch(A.outcome, B.outcome)) shared = A.outcome || B.outcome;
+        if (shared) {
+          seen[pairKey] = true;
+          out.push(mkLink(A, B, "existing", "graph",
+            "共享实体「" + shared + "」:两条 claim 指向同一作用节点,属已有关联。", "<->", { shared: shared }));
+        }
+      }
+    }
+    return out;
+  }
+  function mkLink(A, B, category, kind, mechanism, direction, extra) {
+    return Object.assign({
+      source: A.claim_id, target: B.claim_id,
+      sourceStmt: shortStmt(A), targetStmt: shortStmt(B),
+      sourceSub: A.subject || "?", sourceOut: A.outcome || "?", sourceDir: A.direction || "→",
+      targetSub: B.subject || "?", targetOut: B.outcome || "?", targetDir: B.direction || "→",
+      sourceMeta: (A.subject || "?") + " " + (A.direction || "→") + " " + (A.outcome || "?"),
+      targetMeta: (B.subject || "?") + " " + (B.direction || "→") + " " + (B.outcome || "?"),
+      category: category, source_kind: kind, mechanism: mechanism,
+      direction: direction || "->", confidence: null, rationale: "",
+      bridge: null, shared: null, mediator: "", novelty: "", falsifiable: "", literature_basis: ""
+    }, extra || {});
+  }
+
+  function claimSelectionText(c) {
+    return [
+      c.claim_id,
+      c.statement,
+      c.subject,
+      c.outcome,
+      c.direction,
+      c.axis
+    ].map(function (x) { return String(x || "").toLowerCase(); }).join(" ");
+  }
+  function relationInSelection(r) {
+    return SELECTED_CLAIM_IDS.has(String(r.source)) && SELECTED_CLAIM_IDS.has(String(r.target));
+  }
+  function selectedMechanisticClaims() {
+    return ALL_MECH_CLAIMS.filter(function (c) {
+      return SELECTED_CLAIM_IDS.has(String(c.claim_id));
+    });
+  }
+  function renderClaimSelector() {
+    const total = ALL_MECH_CLAIMS.length;
+    const selected = SELECTED_CLAIM_IDS.size;
+    claimSelect.hidden = total === 0;
+    claimSelectCount.textContent = selected + " / " + total;
+    if (!total) {
+      claimSelectList.innerHTML = "";
+      return;
+    }
+    const q = String((claimSearch && claimSearch.value) || "").trim().toLowerCase();
+    const rows = ALL_MECH_CLAIMS.filter(function (c) {
+      return !q || claimSelectionText(c).indexOf(q) >= 0;
+    });
+    claimSelectList.innerHTML = rows.map(function (c) {
+      const id = String(c.claim_id);
+      const checked = SELECTED_CLAIM_IDS.has(id) ? " checked" : "";
+      return '<label class="cs-item">' +
+        '<input type="checkbox" data-claim-id="' + esch(id) + '"' + checked + '>' +
+        '<span><span class="cs-id">' + esch(id) + '</span>' +
+        '<span class="cs-text">' + esch(shortStmt(c)) + '</span></span>' +
+      '</label>';
+    }).join("") || '<div class="cs-note">没有匹配的 claim。</div>';
+  }
+  function applyClaimSelection(message) {
+    MECH_CLAIMS = selectedMechanisticClaims();
+    REL_EXISTING = deterministicLinks(MECH_CLAIMS);
+    REL_LLM = ALL_REL_LLM.filter(relationInSelection);
+    focusNode = null;
+    renderClaimSelector();
+    refreshStats();
+    render();
+    if (message) setStatus(message, null);
+  }
+
+  /* ============================================================
+   * Render
+   * ============================================================ */
+  function allRelations() {
+    const seen = new Set();
+    const merged = [];
+    REL_EXISTING.concat(REL_LLM).forEach(function (r) {
+      const key = [r.source, r.target].sort().join("·") + "·" + r.category;
+      if (seen.has(key)) return;
+      seen.add(key);
+      merged.push(r);
+    });
+    return merged;
+  }
+  function refreshStats() {
+    const rels = allRelations();
+    const ex = rels.filter(function (r){ return r.category === "existing"; }).length;
+    const po = rels.filter(function (r){ return r.category === "potential"; }).length;
+    document.getElementById("stClaims").textContent = MECH_CLAIMS.length;
+    document.getElementById("stExisting").textContent = ex;
+    document.getElementById("stPotential").textContent = po;
+    document.getElementById("stDesc").textContent = DESC_CLAIMS.length;
+    statRow.hidden = false;
+    filterbar.hidden = rels.length === 0;
+    legend.hidden = rels.length === 0;
+  }
+
+  function renderDescRoster() {
+    document.getElementById("descCount").textContent = DESC_CLAIMS.length;
+    descRoster.hidden = DESC_CLAIMS.length === 0;
+    if (!DESC_CLAIMS.length) return;
+    document.getElementById("descList").innerHTML = DESC_CLAIMS.map(function (d) {
+      const c = d.claim;
+      const kinds = (c.evidence_kinds || []).join(", ");
+      return '<div class="desc-item">' +
+        '<div class="s">' + esch(shortStmt(c)) + '</div>' +
+        '<div class="why"><span class="tag">' + esch(c.claim_id) + '</span>' +
+        (kinds ? '<span class="tag">' + esch(kinds) + '</span>' : '') +
+        '排除原因:' + esch(d.reason) + '</div>' +
+      '</div>';
+    }).join("");
+  }
+
+  // literature for one endpoint claim (Q4) — deduplicated
+  function litColumn(label, claimId) {
+    const c = CLAIM_BY_ID[claimId];
+    const ev = (c && Array.isArray(c.evidence)) ? c.evidence : [];
+    if (!ev.length) {
+      return '<div class="lit-col"><div class="ep"><b>' + esch(claimId) + '</b> ' + esch(label) + '</div>' +
+             '<div class="lit-ref">(该 claim 暂无可显示的出处)</div></div>';
+    }
+    // Deduplicate by document_id — keep first occurrence per document
+    var seen = {};
+    var unique = [];
+    ev.forEach(function (e) {
+      var key = String(e.document_id != null ? e.document_id : e.title || '?');
+      if (!seen[key]) { seen[key] = true; unique.push(e); }
+    });
+    var refs = unique.slice(0, 4).map(function (e) {
+      var title = e.title || ("文档 " + (e.document_id != null ? e.document_id : "?"));
+      var yr = e.year ? ('<span class="yr">' + esch(e.year) + '</span> ') : '';
+      var tier = e.tier ? ('<span class="ti">' + esch(e.tier) + '</span>') : '';
+      var titleHtml = e.doi
+        ? '<a href="https://doi.org/' + esch(e.doi) + '" target="_blank" rel="noopener">' + esch(title) + '</a>'
+        : esch(title);
+      return '<div class="lit-ref">' + yr + titleHtml + tier + '</div>';
+    }).join("");
+    var more = unique.length > 4 ? '<div class="lit-ref" style="border:none;color:var(--ink-soft)">…另有 ' + (unique.length - 4) + ' 条出处</div>' : '';
+    return '<div class="lit-col"><div class="ep"><b>' + esch(claimId) + '</b> ' + esch(label) + '</div>' + refs + more + '</div>';
+  }
+  function literatureBlock(r) {
+    let inner = '<div class="lit"><span class="lab">支撑文献(两端 claim 的出处)</span>';
+    inner += litColumn(r.sourceSub + " " + r.sourceDir + " " + r.sourceOut, r.source);
+    inner += litColumn(r.targetSub + " " + r.targetDir + " " + r.targetOut, r.target);
+    if (r.category === "potential") {
+      inner += '<div class="lit-note">注:这是<b>潜在</b>关系,上述文献支持的是两端各自的 claim,' +
+               '并非直接证明二者之间的连接——该连接是模型提出的待验证假说。' +
+               (r.literature_basis ? ' 模型给出的文献依据:' + esch(r.literature_basis) : '') + '</div>';
+    }
+    inner += '</div>';
+    return inner;
+  }
+
+  // explicit path/link diagram (Q1)
+  function truncMid(s, n) {
+    s = String(s == null ? "" : s);
+    if (s.length <= n) return s;
+    const h = Math.max(3, Math.floor((n - 1) / 2));
+    return s.slice(0, h) + "…" + s.slice(s.length - h);
+  }
+  function psNode(x, y, w, label, sub, cls) {
+    const h = 34, ry = y - h / 2;
+    const lab = esch(truncMid(label, 18));
+    const subTxt = sub ? '<text class="sub" x="' + (x + w / 2) + '" y="' + (y + 13) + '" text-anchor="middle">' + esch(truncMid(sub, 22)) + '</text>' : '';
+    return '<g class="ps-node ' + (cls || "") + '">' +
+      '<rect x="' + x + '" y="' + ry + '" width="' + w + '" height="' + h + '" rx="4"></rect>' +
+      '<text x="' + (x + w / 2) + '" y="' + (y + (sub ? -1 : 4)) + '" text-anchor="middle">' + lab + '</text>' +
+      subTxt + '</g>';
+  }
+  function psEdge(x1, x2, y, label, po) {
+    const mid = (x1 + x2) / 2;
+    const labHtml = label ? '<text class="ps-edge-lab" x="' + mid + '" y="' + (y - 7) + '" text-anchor="middle">' + esch(truncMid(label, 16)) + '</text>' : '';
+    return '<path class="ps-edge ' + (po ? "po" : "") + '" d="M' + x1 + ',' + y + ' L' + (x2 - 8) + ',' + y + '"></path>' +
+      '<path class="ps-edge ' + (po ? "po" : "") + '" d="M' + (x2 - 9) + ',' + (y - 4) + ' L' + (x2 - 1) + ',' + y + ' L' + (x2 - 9) + ',' + (y + 4) + '" style="stroke-dasharray:none"></path>' +
+      labHtml;
+  }
+  function pathStripSVG(r) {
+    const po = r.category === "potential";
+    const H = 64, y = 30, W = 700, NW = 150;
+    let body = "";
+    if (r.bridge) {
+      // A.sub --A.dir--> [bridge] --B.dir--> B.out  (causal chain)
+      const xs = [10, 280, 540];
+      body += psEdge(xs[0] + NW, xs[1], y, r.sourceDir, po);
+      body += psEdge(xs[1] + NW, xs[2], y, r.targetDir, po);
+      body += psNode(xs[0], y, NW, r.sourceSub, r.source, "");
+      body += psNode(xs[1], y, NW, r.bridge, "桥接节点", "bridge");
+      body += psNode(xs[2], y, NW, r.targetOut, r.target, "");
+    } else if (r.mediator) {
+      // potential with explicit mediator: A --> [mediator] --> B
+      const xs = [10, 280, 540];
+      body += psEdge(xs[0] + NW, xs[1], y, "", po);
+      body += psEdge(xs[1] + NW, xs[2], y, "", po);
+      body += psNode(xs[0], y, NW, r.sourceSub, r.source, "");
+      body += psNode(xs[1], y, NW, r.mediator, "中介(模型提出)", "mediator");
+      body += psNode(xs[2], y, NW, r.targetSub, r.target, "");
+    } else if (r.shared) {
+      // A --> [shared] <-- B  (convergence via shared entity)
+      // Use a simpler 2-node layout with shared entity as the connecting label
+      const xa = 10, xb = 380;
+      body += psEdge(xa + NW + 10, xb, y, r.shared, po);
+      body += psNode(xa, y, NW, r.sourceSub + " → " + r.sourceOut, r.source, "");
+      body += psNode(xb, y, NW, r.targetSub + " → " + r.targetOut, r.target, "");
+    } else {
+      // generic A --[mech]--> B
+      const xa = 10, xb = 540;
+      body += psEdge(xa + NW, xb, y, "", po);
+      body += psNode(xa, y, NW, r.sourceSub, r.source, "");
+      body += psNode(xb, y, NW, r.targetSub, r.target, "");
+    }
+    return '<div class="pathstrip"><svg viewBox="0 0 ' + W + ' ' + H + '" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="link diagram">' + body + '</svg></div>';
+  }
+
+  function novChip(r) {
+    if (r.category !== "potential" || !r.novelty) return "";
+    const map = { established: ["established", "文献已确证 · 非新发现"], plausible_extension: ["extension", "合理外推"], speculative: ["speculative", "高度推测"] };
+    const m = map[r.novelty]; if (!m) return "";
+    return '<span class="nov ' + m[0] + '">' + esch(m[1]) + '</span>';
+  }
+
+  function relCard(r) {
+    const isPot = r.category === "potential";
+    const badge = isPot ? "潜在作用机制" : "已有作用机制";
+    const conf = (r.confidence != null && !isNaN(r.confidence))
+      ? '<span class="conf">置信 <span class="bar"><i style="width:' + Math.round(Math.max(0,Math.min(1,r.confidence))*100) + '%"></i></span> ' + Math.round(r.confidence*100) + '%</span>'
+      : "";
+    const srcTag = r.source_kind === "llm" ? '<span class="src llm">模型推断</span>' : '<span class="src">图谱推导</span>';
+    const rationale = r.rationale ? '<div class="rel-meta"><span>依据:' + esch(r.rationale) + '</span></div>' : "";
+    const test = (isPot && r.falsifiable)
+      ? '<div class="rel-test"><span class="lab">可证伪判读</span>' + esch(r.falsifiable) + '</div>' : "";
+    return '' +
+      '<div class="rel-card ' + (isPot ? "potential" : "existing") + '">' +
+        '<span class="badge">' + badge + novChip(r) + '</span>' +
+        pathStripSVG(r) +
+        '<div class="rel-mech"><span class="lab">作用机制</span>' + esch(r.mechanism || "(未给出具体机制)") + '</div>' +
+        test +
+        '<div class="rel-meta">' + srcTag + conf + '</div>' +
+        rationale +
+        literatureBlock(r) +
+      '</div>';
+  }
+
+  function render() {
+    const rels = allRelations().filter(function (r) {
+      return FILTER === "all" ? true : r.category === FILTER;
+    }).sort(function (a, b) {
+      if (a.category !== b.category) return a.category === "existing" ? -1 : 1;
+      // within potential: established last (it's not a discovery), then by confidence
+      const aw = a.novelty === "established" ? 1 : 0, bw = b.novelty === "established" ? 1 : 0;
+      if (aw !== bw) return aw - bw;
+      return (b.confidence || 0) - (a.confidence || 0);
+    });
+
+    if (!CLAIMS.length) {
+      mount.innerHTML = '<div class="empty"><h3>还没有已审核的 claim</h3>' +
+        '<p>到 <a href="ingest.html">Ingest</a> 上传文献,经 <a href="review.html">Review</a> 批准入库后,这里才会出现 claim 及其关系。</p></div>';
+      return;
+    }
+    if (!MECH_CLAIMS.length) {
+      mount.innerHTML = '<div class="empty"><h3>没有选中的机制 claim</h3><p>请在上方 claim 列表中勾选至少 2 条，再进行关系分析。</p></div>';
+      return;
+    }
+    if (!rels.length) {
+      const hint = (REL_LLM.length === 0)
+        ? '点击上方 <b>「⚗ 用模型分析潜在机制」</b> 让配置的模型补充潜在作用机制。'
+        : '当前筛选下没有匹配的关系。';
+      mount.innerHTML = '<div class="empty"><h3>暂无可显示的关系</h3><p>' + hint + '</p></div>';
+      return;
+    }
+    mount.innerHTML = '<div class="rel-list">' + rels.map(relCard).join("") + '</div>';
+    drawGraph();
+  }
+
+  /* ============================================================
+   * Improved SVG relationship graph (Q1)
+   * ============================================================ */
+  function drawGraph() {
+    if (!showGraph) { graphWrap.hidden = true; return; }
+    const rels = allRelations().filter(function (r) {
+      return FILTER === "all" ? true : r.category === FILTER;
+    });
+    const ids = [];
+    const idset = {};
+    rels.forEach(function (r) {
+      [r.source, r.target].forEach(function (id) { if (!idset[id]) { idset[id] = true; ids.push(id); } });
+    });
+    graphWrap.hidden = false;
+    if (ids.length < 2) { graphWrap.innerHTML = '<div style="padding:24px;text-align:center;color:var(--ink-soft);font-family:var(--mono);font-size:.7rem">关系太少,无法成图。</div>'; return; }
+
+    // adjacency for neighborhood focus
+    const adj = {}; ids.forEach(function (id){ adj[id] = {}; });
+    rels.forEach(function (r){ adj[r.source][r.target] = 1; adj[r.target][r.source] = 1; });
+
+    const W = 780, H = Math.max(360, Math.min(640, 160 + ids.length * 26));
+    const cx = W / 2, cy = H / 2 + 6, R = Math.min(W, H) / 2 - 78;
+    const pos = {};
+    ids.forEach(function (id, k) {
+      const ang = (k / ids.length) * Math.PI * 2 - Math.PI / 2;
+      pos[id] = { x: cx + R * Math.cos(ang), y: cy + R * Math.sin(ang) };
+    });
+
+    function near(id){ return focusNode && (id === focusNode || adj[focusNode] && adj[focusNode][id]); }
+
+    let edges = "";
+    rels.forEach(function (r) {
+      const a = pos[r.source], b = pos[r.target];
+      if (!a || !b) return;
+      let cls = r.category === "potential" ? "po" : "ex";
+      if (focusNode && !(r.source === focusNode || r.target === focusNode)) cls += " dim";
+      edges += '<path class="graph-edge ' + cls + '" d="M' + a.x.toFixed(1) + ',' + a.y.toFixed(1) +
+               ' Q' + cx.toFixed(1) + ',' + cy.toFixed(1) + ' ' + b.x.toFixed(1) + ',' + b.y.toFixed(1) + '"/>';
+    });
+    let nodes = "";
+    ids.forEach(function (id) {
+      const p = pos[id];
+      const c = CLAIM_BY_ID[id] || {};
+      const sub = c.subject || id;
+      const tx = p.x > cx + 4 ? p.x + 12 : (p.x < cx - 4 ? p.x - 12 : p.x);
+      const anchor = p.x > cx + 4 ? "start" : (p.x < cx - 4 ? "end" : "middle");
+      let cls = "gnode";
+      if (focusNode) cls += near(id) ? " focus" : " dim";
+      nodes += '<g class="' + cls + '" data-id="' + esch(id) + '"><title>' + esch(id + ": " + shortStmt(c)) + '</title>' +
+               '<circle cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="7"></circle>' +
+               '<text x="' + tx.toFixed(1) + '" y="' + (p.y - 1).toFixed(1) + '" text-anchor="' + anchor + '">' + esch(id) + '</text>' +
+               '<text class="glab" x="' + tx.toFixed(1) + '" y="' + (p.y + 9).toFixed(1) + '" text-anchor="' + anchor + '">' + esch(truncMid(sub, 16)) + '</text>' +
+               '</g>';
+    });
+    const hint = '<div class="graph-hint">点击节点高亮其邻域 · 再次点击同一节点或空白处取消' + (focusNode ? (' · 当前聚焦:' + esch(focusNode)) : '') + '</div>';
+    graphWrap.innerHTML = hint + '<svg id="relGraphSvg" viewBox="0 0 ' + W + ' ' + H + '" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Claim relationship graph">' +
+      edges + nodes + '</svg>';
+
+    const svg = document.getElementById("relGraphSvg");
+    if (svg) svg.addEventListener("click", function (e) {
+      const g = e.target.closest(".gnode");
+      if (!g) { focusNode = null; drawGraph(); return; }
+      const id = g.getAttribute("data-id");
+      focusNode = (focusNode === id) ? null : id;
+      drawGraph();
+    });
+  }
+
+  /* ============================================================
+   * Q3 + Q4 — LLM analysis: hardened prompt with evidence,
+   * then strict client-side validation of predictions.
+   * ============================================================ */
+  function evidenceLine(c) {
+    const ev = Array.isArray(c.evidence) ? c.evidence : [];
+    if (!ev.length) return "   据文献: (无出处)";
+    const parts = ev.slice(0, MAX_EVID_IN_PROMPT).map(function (e) {
+      const t = String(e.title || ("doc " + (e.document_id != null ? e.document_id : "?"))).slice(0, 80);
+      return t + (e.year ? (" (" + e.year + ")") : "");
+    });
+    const more = ev.length > MAX_EVID_IN_PROMPT ? (" 等 " + ev.length + " 条") : "";
+    return "   据文献: " + parts.join("; ") + more;
+  }
+  function claimsDigest(claims) {
+    return claims.map(function (c) {
+      const parts = [
+        c.claim_id + ": " + (c.subject || "?") + " --" + (c.direction || "affects") + "--> " + (c.outcome || "?"),
+        c.statement ? ("   statement: " + String(c.statement).slice(0, 200)) : "",
+        c.axis ? ("   axis: " + c.axis) : "",
+        evidenceLine(c)
+      ];
+      return parts.filter(Boolean).join("\n");
+    }).join("\n");
+  }
+  function buildMessages(claims) {
+    const sys =
+      "你是线粒体力-热生物学方向的机制分析专家。下面给出一个文献知识库中已入库的若干机制性 claim,每条形如 `主体 --方向--> 结果`,并附该 claim 的支撑文献标题。\n" +
+      "你的任务:在这些 claim 之间找出作用机制关系,分两类:\n" +
+      "1) existing(已有作用机制):连接已被它们自身证据或公认机制直接支持(如一条的结果正是另一条的作用对象,或共享明确的中介分子/通路)。\n" +
+      "2) potential(潜在作用机制):合理但尚未被直接证据连接的待验证假说。\n\n" +
+      "【硬性质量要求 —— 不满足就不要输出该条,宁可少输出】\n" +
+      "- 必须指出一个**具体的中介分子 / 结构 / 通路 / 细胞器接触位点**(mediator 字段);写不出具体中介就不要编这条关系。\n" +
+      "- mechanism 必须是**有方向的机制句**(谁作用于谁、怎样作用),禁止空话。以下表达一律视为不合格,出现即删除该条:\n" +
+      "  「提供新视角/新见解/新思路」「有助于理解」「可能相关/或许有关」「值得进一步研究」「为…奠定基础」「密切相关」以及英文 provides new insight / sheds light / may be related / warrants further study 等。\n" +
+      "- 必须给出**可证伪的实验判读**(falsifiable 字段):做什么扰动 → 预期什么读出会变;无法证伪就不要输出。\n" +
+      "- 必须如实标注新颖度(novelty 字段),取值:\n" +
+      "  \"established\" = 该连接其实已是教科书/既有文献的公认机制(此时不要包装成新发现;如属实更应归为 existing);\n" +
+      "  \"plausible_extension\" = 由已知机制合理外推;\n" +
+      "  \"speculative\" = 高度推测。\n" +
+      "- literature_basis 字段:简述你依据两端 claim 的哪些文献/已知机制做出该判断(1 句,中文)。\n" +
+      "- confidence 取 0~1;rationale 给 1 句中文判断依据。\n\n" +
+      "只输出真正有机制学依据的关系,数量服从质量。严格只返回 JSON 对象,不要任何额外文字或代码块标记,格式:\n" +
+      '{"relations":[{"source":"<claim_id>","target":"<claim_id>","type":"existing|potential","direction":"->|<->","mediator":"<具体中介分子/结构/通路>","mechanism":"<有方向的机制句,中文1句>","falsifiable":"<可证伪的实验判读,中文1句>","novelty":"established|plausible_extension|speculative","literature_basis":"<文献依据,中文1句>","confidence":0~1,"rationale":"<依据,中文1句>"}]}';
+    const usr = "以下是已审核入库的机制性 claim 列表(共 " + claims.length + " 条),每条附其支撑文献:\n\n" + claimsDigest(claims) +
+      "\n\n请严格按上面的 JSON 格式与质量要求,输出这些 claim 之间的 existing 与 potential 作用机制关系。记住:写不出具体中介或可证伪判读的关系,直接不要输出。";
+    const localPrompt = (document.getElementById("localPrompt") && document.getElementById("localPrompt").value || "").trim();
+    const messages = [{ role: "system", content: sys }];
+    if (localPrompt) messages.push({ role: "system", content: "用户补充的局部分析提示词(在不放松上面硬性要求的前提下遵循):\n" + localPrompt });
+    messages.push({ role: "user", content: usr });
+    return messages;
+  }
+
+  // banned vague-filler detector (Q3 post-validation)
+  const RE_FILLER = /(提供(新的)?(视角|见解|思路|视野)|新(视角|见解|思路))|有助于理解|可能相关|或许有关|值得(进一步)?(研究|探索)|奠定(了)?基础|密切相关|提供(了)?(理论)?(依据|参考)|provides?\s+(a\s+)?new\s+(insight|perspective)|sheds?\s+light|may\s+be\s+related|warrants?\s+further\s+study/i;
+  // crude "has a concrete token" check: a gene/protein-like token, a domain term, or a directional verb
+  const RE_CONCRETE = /[A-Z][A-Za-z0-9]{1,}[0-9]|[A-Z]{2,}|钙|肌动蛋白|线粒体|内质网|膜电位|通路|磷酸化|招募|聚合|收缩|裂变|分裂|融合|转运|结合|激酶|formin|actin|ENTITY_B|calcium|fission|pathway|kinase|recruit|polymeri|constrict/;
+
+  function validatePrediction(r) {
+    // existing (graph-style) llm links are held to a lighter bar; potential must be concrete
+    const mech = String(r.mechanism || "").trim();
+    if (mech.length < 8) return { ok: false, why: "机制描述过短" };
+    if (RE_FILLER.test(mech)) return { ok: false, why: "空泛填充语" };
+    if (r.category === "potential") {
+      const hasMediator = String(r.mediator || "").trim().length >= 2;
+      const concrete = hasMediator || RE_CONCRETE.test(mech) || RE_CONCRETE.test(String(r.falsifiable||""));
+      if (!concrete) return { ok: false, why: "缺少具体中介/机制实体" };
+      if (r.novelty !== "established" && !String(r.falsifiable || "").trim()) return { ok: false, why: "缺少可证伪判读" };
+    }
+    return { ok: true, why: "" };
+  }
+
+  function normalizeLlmRelations(payload, claims) {
+    const byId = {};
+    claims.forEach(function (c) { byId[String(c.claim_id)] = c; });
+    let arr = [];
+    if (payload && Array.isArray(payload.relations)) arr = payload.relations;
+    else if (Array.isArray(payload)) arr = payload;
+    const out = [];
+    let rejected = 0;
+    arr.forEach(function (r) {
+      if (!r) return;
+      const A = byId[String(r.source)], B = byId[String(r.target)];
+      if (!A || !B || String(r.source) === String(r.target)) return;
+      const category = String(r.type || "").toLowerCase().indexOf("exist") >= 0 ? "existing" : "potential";
+      let conf = Number(r.confidence);
+      if (isNaN(conf)) conf = null; else if (conf > 1) conf = conf / 100;
+      const nov = ["established","plausible_extension","speculative"].indexOf(String(r.novelty||"")) >= 0 ? String(r.novelty) : "";
+      const link = Object.assign(
+        mkLink(A, B, category, "llm", String(r.mechanism || "").trim(), (r.direction === "<->" ? "<->" : "->")),
+        {
+          confidence: conf,
+          rationale: String(r.rationale || "").trim(),
+          mediator: String(r.mediator || "").trim(),
+          falsifiable: String(r.falsifiable || "").trim(),
+          novelty: nov,
+          literature_basis: String(r.literature_basis || "").trim()
+        }
+      );
+      const v = validatePrediction(link);
+      if (!v.ok) { rejected++; return; }
+      out.push(link);
+    });
+    LAST_REJECTED = rejected;
+    return out;
+  }
+
+  async function runAnalysis() {
+    if (!MECH_CLAIMS.length) { setStatus("没有机制性 claim 可供分析(描述/方法型 claim 不参与)。", "err"); return; }
+
+    if (MECH_CLAIMS.length < 2) { setStatus("请至少选择 2 条机制 claim 再进行关系分析。", "err"); return; }
+
+    let claims = MECH_CLAIMS;
+    let truncated = false;
+    if (claims.length > MAX_LLM_CLAIMS) { claims = claims.slice(0, MAX_LLM_CLAIMS); truncated = true; }
+
+    analyzeBtn.disabled = true;
+    setStatus('<span class="spin"></span>正在调用本地后端模型分析 ' + claims.length + ' 条机制性 claim…' +
+      (truncated ? ' (claim 较多,本次取前 ' + MAX_LLM_CLAIMS + ' 条)' : ''), null);
+
+    try {
+      const apiFetch = window.authFetch || window.fetch.bind(window);
+      const http = await apiFetch('/api/llm/complete', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ messages: buildMessages(claims), json: true, max_tokens: 2600, temperature: 0.2 }),
+      });
+      if (!http.ok) { const detail = await http.text(); throw new Error(detail || ('HTTP ' + http.status)); }
+      const res = await http.json();
+      let payload = res.json;
+      if (!payload) throw new Error("模型返回的内容不是可解析的 JSON。");
+      ALL_REL_LLM = normalizeLlmRelations(payload, claims);
+      REL_LLM = ALL_REL_LLM.filter(relationInSelection);
+      try { localStorage.setItem(LLM_CACHE_KEY, JSON.stringify({ ts: Date.now(), model: res.model || "server", rel: ALL_REL_LLM })); } catch (e) {}
+      clearLlmBtn.hidden = REL_LLM.length === 0;
+      const ex = REL_LLM.filter(function (r){ return r.category === "existing"; }).length;
+      const po = REL_LLM.filter(function (r){ return r.category === "potential"; }).length;
+      const dropMsg = LAST_REJECTED ? (' · 已过滤 ' + LAST_REJECTED + ' 条空泛/不合格预测') : '';
+      setStatus('完成 ✓ 模型新增 ' + REL_LLM.length + ' 条合格关系(已有 ' + ex + ' · 潜在 ' + po + ')' + dropMsg +
+        (truncated ? ' · 仅分析了前 ' + MAX_LLM_CLAIMS + ' 条 claim' : ''), "ok");
+      refreshStats(); render();
+    } catch (err) {
+      const msg = (window.LLM && LLM.describeError) ? LLM.describeError(err) : (err && err.message || "调用失败");
+      setStatus("分析失败:" + esch(msg), "err");
+    } finally {
+      analyzeBtn.disabled = false;
+    }
+  }
+
+  function loadCachedLlm() {
+    try {
+      const raw = localStorage.getItem(LLM_CACHE_KEY);
+      if (!raw) return;
+      const obj = JSON.parse(raw);
+      if (obj && Array.isArray(obj.rel)) {
+        const ids = {}; ALL_MECH_CLAIMS.forEach(function (c){ ids[String(c.claim_id)] = true; });
+        ALL_REL_LLM = obj.rel.filter(function (r){ return ids[String(r.source)] && ids[String(r.target)]; });
+        REL_LLM = ALL_REL_LLM.filter(relationInSelection);
+        if (REL_LLM.length) {
+          clearLlmBtn.hidden = false;
+          setStatus('已载入上次模型分析结果(' + REL_LLM.length + ' 条,' + esch(obj.model || "model") + ')。可重新分析以更新。', "ok");
+        }
+      }
+    } catch (e) {}
+  }
+
+  /* ---------- wiring ---------- */
+  filterbar.addEventListener("click", function (e) {
+    const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.f) {
+      FILTER = b.dataset.f;
+      Array.prototype.forEach.call(filterbar.querySelectorAll("[data-f]"), function (x){ x.classList.toggle("sel", x === b); });
+      render();
+    } else if (b.dataset.toggle === "graph") {
+      showGraph = !showGraph;
+      graphToggle.classList.toggle("sel", showGraph);
+      drawGraph(); if (!showGraph) graphWrap.hidden = true;
+    }
+  });
+  analyzeBtn.addEventListener("click", runAnalysis);
+  claimSelectList.addEventListener("change", function (e) {
+    const box = e.target.closest('input[data-claim-id]');
+    if (!box) return;
+    const id = String(box.getAttribute("data-claim-id"));
+    if (box.checked) SELECTED_CLAIM_IDS.add(id);
+    else SELECTED_CLAIM_IDS.delete(id);
+    applyClaimSelection("已选择 " + SELECTED_CLAIM_IDS.size + " / " + ALL_MECH_CLAIMS.length + " 条机制 claim。");
+  });
+  claimSearch.addEventListener("input", renderClaimSelector);
+  selectAllClaims.addEventListener("click", function () {
+    SELECTED_CLAIM_IDS = new Set(ALL_MECH_CLAIMS.map(function (c){ return String(c.claim_id); }));
+    applyClaimSelection("已全选 " + SELECTED_CLAIM_IDS.size + " 条机制 claim。");
+  });
+  clearAllClaims.addEventListener("click", function () {
+    SELECTED_CLAIM_IDS = new Set();
+    applyClaimSelection("已清空选择。请至少选择 2 条 claim 后再分析。");
+  });
+  clearLlmBtn.addEventListener("click", function () {
+    ALL_REL_LLM = [];
+    REL_LLM = [];
+    try { localStorage.removeItem(LLM_CACHE_KEY); } catch (e) {}
+    clearLlmBtn.hidden = true;
+    setStatus("已清除模型结果。仅保留图谱推导的已有作用机制。", null);
+    refreshStats(); render();
+  });
+
+  /* ---------- boot ---------- */
+  (async function init() {
+    try { await DATA.load(); } catch (e) {}
+    CLAIMS = (DATA.claims() || []).filter(function (c){ return c && c.claim_id; });
+    CLAIM_BY_ID = {}; CLAIMS.forEach(function (c){ CLAIM_BY_ID[c.claim_id] = c; });
+
+    // Q2 split: mechanistic vs descriptive/method
+    ALL_MECH_CLAIMS = []; MECH_CLAIMS = []; DESC_CLAIMS = [];
+    CLAIMS.forEach(function (c) {
+      const cl = classifyClaim(c);
+      if (cl.mech) ALL_MECH_CLAIMS.push(c);
+      else DESC_CLAIMS.push({ claim: c, reason: cl.reason });
+    });
+    SELECTED_CLAIM_IDS = new Set(ALL_MECH_CLAIMS.map(function (c){ return String(c.claim_id); }));
+    MECH_CLAIMS = selectedMechanisticClaims();
+
+    REL_EXISTING = deterministicLinks(MECH_CLAIMS);
+    loadCachedLlm();
+    renderClaimSelector();
+    renderDescRoster();
+
+    if (!CLAIMS.length) {
+      setStatus("没有已审核入库的 claim。", null);
+    } else if (statusEl.textContent.indexOf("读取") >= 0) {
+      const exc = REL_EXISTING.length;
+      setStatus('已载入 ' + CLAIMS.length + ' 条 claim(机制性 ' + MECH_CLAIMS.length + ' · 已排除方法/描述型 ' + DESC_CLAIMS.length +
+        '),自动推导出 ' + exc + ' 条已有作用机制。点「⚗ 用模型分析潜在机制」会使用本地后端 .env 中的模型配置。', null);
+    }
+    refreshStats();
+    render();
+    if (MECH_CLAIMS.length >= 2) {
+      await runAnalysis();
+    }
+  })();
+})();
+</script>
+<script type="module">
+  import { requireLogin, logout } from "./auth-guard.js";
+  await requireLogin();
+  window.logout = logout;
+</script>
+</body>
+</html>

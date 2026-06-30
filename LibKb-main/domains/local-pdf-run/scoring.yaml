@@ -1,0 +1,16 @@
+version: 1
+stages:
+  rule_stage:
+    method: weighted_term_match
+    pass_threshold: 0.05
+  llm_stage:
+    rubric: |
+      5 = clearly in scope, with explicit mechanism, method, or measurement detail
+      4 = mainly in scope, with limited detail
+      3 = partly in scope, relevant in one section or abstract
+      2 = only a passing mention
+      1 = out of scope
+    in_scope_min: 3
+    borderline_range: [2, 2]
+calibration:
+  threshold_history: []

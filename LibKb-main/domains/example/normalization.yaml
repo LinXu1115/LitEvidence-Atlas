@@ -1,0 +1,19 @@
+# 实体规范化规则(§3.4)。
+version: 2
+rules:
+  - type: case_fold            # 统一大小写
+  - type: alias_map            # 同义词映射(别名解析由注册表驱动;字符串层为 no-op)
+  - type: regex
+    pattern: "(?i)\\bCI/CD\\b"
+    replace: "continuous integration"
+  - type: unit_normalize       # 单位/数值格式统一(折叠空白等保守归一)
+matching:
+  embedding_candidate_threshold: 0.85   # 向量相似度高于此值 → 列为合并候选(进人审)
+  auto_merge_threshold: 0.95            # 高于此值 → 自动并入既有实体(记日志,可回滚)
+  new_entity_policy: human_confirm      # 新实体一律人工确认后才 confirmed(防实体爆炸)
+# W14:每个提取 schema 中承载实体提及的字段 → 据此对齐/新建实体注册表条目。
+# category 为新建候选实体的默认类别(对齐 glossary 的 category)。
+entity_fields:
+  claim.v1:
+    - {field: subject, category: practice}
+    - {field: outcome, category: metric}

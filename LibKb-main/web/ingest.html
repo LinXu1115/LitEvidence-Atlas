@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ingest — litkb</title>
+<meta name="description" content="Upload a PDF and watch it flow through the litkb pipeline — parsed, scored, chunked, graded — then confirm it into the knowledge base.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..700&family=Newsreader:ital,opsz,wght@0,6..72,300..600;1,6..72,300..600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/styles.css?v=final-20260615">
+<style>
+  .ingest{max-width:840px;margin:0 auto;padding:clamp(22px,4vw,40px) clamp(18px,4vw,48px) 80px}
+  .ingest h1{font-family:var(--display);font-weight:600;font-size:clamp(1.7rem,4vw,2.3rem);letter-spacing:-.01em;margin:.2em 0 .15em}
+  .ingest .lead{font-family:var(--body);color:var(--ink-soft);max-width:62ch;line-height:1.55;margin-bottom:26px}
+
+  /* drop zone */
+  .dropzone{
+    border:2.5px dashed var(--rule);padding:clamp(30px,5vw,56px) 24px;text-align:center;
+    transition:border-color .25s,background .25s;cursor:pointer;position:relative;
+  }
+  .dropzone:hover,.dropzone.dragover{border-color:var(--stamp);background:color-mix(in srgb,var(--stamp) 6%,transparent)}
+  .dropzone .icon{font-size:2.6rem;margin-bottom:10px;display:block}
+  .dropzone .main-text{font-family:var(--display);font-weight:600;font-size:1.15rem}
+  .dropzone .sub-text{font-family:var(--body);font-size:.88rem;color:var(--ink-soft);margin-top:6px}
+  .dropzone input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer}
+
+  /* file info */
+  .file-info{
+    display:flex;align-items:center;gap:14px;padding:16px 18px;
+    border:1.5px solid var(--ink);background:var(--card);margin-top:18px;
+  }
+  .file-info .fi-icon{font-size:1.6rem}
+  .file-info .fi-name{font-family:var(--mono);font-size:.82rem;font-weight:600;word-break:break-all}
+  .file-info .fi-size{font-family:var(--mono);font-size:.66rem;color:var(--ink-soft);letter-spacing:.04em}
+  .file-info .fi-remove{margin-left:auto;font-family:var(--mono);font-size:.7rem;border:1px solid var(--ink-soft);padding:5px 10px;color:var(--ink-soft)}
+  .file-info .fi-remove:hover{border-color:var(--due-red);color:var(--due-red)}
+
+  /* pipeline progress */
+  .pipeline{margin-top:28px}
+  .pipeline .p-head{font-family:var(--mono);font-size:.66rem;letter-spacing:.14em;color:var(--ink-soft);margin-bottom:14px}
+  .stage{
+    display:grid;grid-template-columns:28px 1fr auto;gap:10px;align-items:center;
+    padding:11px 14px;border:1.5px solid var(--rule);border-bottom:none;
+    font-family:var(--mono);font-size:.76rem;letter-spacing:.04em;
+    transition:background .3s,border-color .3s;
+  }
+  .stage:last-child{border-bottom:1.5px solid var(--rule)}
+  .stage .s-dot{
+    width:20px;height:20px;border-radius:50%;border:2px solid var(--rule);
+    display:flex;align-items:center;justify-content:center;font-size:.6rem;
+    transition:border-color .3s,background .3s,color .3s;
+  }
+  .stage .s-label{color:var(--ink-soft);transition:color .3s}
+  .stage .s-detail{font-size:.62rem;color:var(--ink-soft);letter-spacing:.06em}
+
+  /* stage states */
+  .stage.pending .s-dot{border-color:var(--rule);color:transparent}
+  .stage.running{background:color-mix(in srgb,var(--stamp) 8%,transparent);border-color:var(--stamp)}
+  .stage.running .s-dot{border-color:var(--stamp);background:var(--stamp);color:var(--card);animation:spin 1.2s linear infinite}
+  .stage.running .s-label{color:var(--stamp);font-weight:600}
+  .stage.done .s-dot{border-color:var(--ok);background:var(--ok);color:var(--card)}
+  .stage.done .s-label{color:var(--ink)}
+  .stage.error .s-dot{border-color:var(--due-red);background:var(--due-red);color:var(--card)}
+  .stage.error .s-label{color:var(--due-red)}
+  .stage.skipped .s-dot{border-color:var(--rule);background:var(--rule);color:var(--card)}
+
+  @keyframes spin{0%{transform:rotate(0)}100%{transform:rotate(360deg)}}
+
+  /* overall progress bar */
+  .progress-bar{height:6px;background:var(--rule);margin-top:16px;overflow:hidden}
+  .progress-bar .fill{height:100%;background:var(--ok);transition:width .5s var(--ease);width:0}
+
+  /* result panel */
+  .result-panel{
+    border:2px solid var(--ok);background:var(--card);padding:22px;margin-top:22px;
+    box-shadow:5px 5px 0 var(--ok);
+  }
+  .result-panel.err{border-color:var(--due-red);box-shadow:5px 5px 0 var(--due-red)}
+  .result-panel .r-head{font-family:var(--mono);font-size:.66rem;letter-spacing:.14em;margin-bottom:12px}
+  .result-panel .r-head.ok{color:var(--ok)}
+  .result-panel .r-head.err{color:var(--due-red)}
+  .result-field{display:flex;gap:8px;padding:6px 0;border-bottom:1px solid var(--rule);font-size:.88rem}
+  .result-field:last-child{border-bottom:none}
+  .result-field .rf-key{font-family:var(--mono);font-size:.66rem;letter-spacing:.06em;color:var(--ink-soft);min-width:110px;padding-top:2px}
+  .result-field .rf-val{font-family:var(--body)}
+
+  .actions{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:18px}
+
+  /* recent uploads */
+  .recent{margin-top:36px}
+  .recent .r-head{font-family:var(--mono);font-size:.66rem;letter-spacing:.14em;color:var(--ink-soft);margin-bottom:12px}
+  .recent-item{
+    display:grid;grid-template-columns:1fr auto auto;gap:12px;align-items:center;
+    padding:12px 14px;border:1px solid var(--rule);border-bottom:none;font-size:.86rem;
+  }
+  .recent-item:last-child{border-bottom:1px solid var(--rule)}
+  .recent-item .ri-name{font-family:var(--mono);font-size:.76rem;font-weight:600}
+  .recent-item .ri-status{font-family:var(--mono);font-size:.6rem;letter-spacing:.08em;padding:3px 8px;border:1px solid}
+  .ri-status.done{border-color:var(--ok);color:var(--ok)}
+  .ri-status.confirmed{border-color:var(--stamp);color:var(--stamp)}
+  .ri-status.error{border-color:var(--due-red);color:var(--due-red)}
+  .ri-status.processing{border-color:var(--ember);color:var(--ember)}
+
+  /* config note */
+  .config-note{
+    font-family:var(--body);font-size:.82rem;color:var(--ink-soft);line-height:1.5;
+    border-left:3px solid var(--stamp);padding:8px 0 8px 14px;margin-top:22px;
+  }
+  .config-note code{font-family:var(--mono);font-size:.74rem;background:var(--card);padding:1px 5px;border:1px solid var(--rule)}
+
+  /* mode selector */
+  .mode-pick{margin:0 0 22px}
+  .mode-pick .mp-head{font-family:var(--mono);font-size:.66rem;letter-spacing:.14em;color:var(--ink-soft);margin-bottom:12px}
+  .mode-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:640px){.mode-grid{grid-template-columns:1fr}}
+  .mode-card{
+    border:1.5px solid var(--rule);background:var(--card);padding:16px 16px 15px;cursor:pointer;
+    transition:border-color .2s,box-shadow .2s,background .2s;position:relative;
+  }
+  .mode-card:hover{border-color:var(--stamp)}
+  .mode-card.sel{border-color:var(--stamp);box-shadow:4px 4px 0 var(--stamp);background:color-mix(in srgb,var(--stamp) 5%,transparent)}
+  .mode-card .mc-top{display:flex;align-items:center;gap:9px;margin-bottom:7px}
+  .mode-card .mc-radio{width:16px;height:16px;border-radius:50%;border:2px solid var(--ink-soft);flex:none;display:flex;align-items:center;justify-content:center}
+  .mode-card.sel .mc-radio{border-color:var(--stamp)}
+  .mode-card.sel .mc-radio::after{content:'';width:8px;height:8px;border-radius:50%;background:var(--stamp)}
+  .mode-card .mc-title{font-family:var(--display);font-weight:600;font-size:1.02rem}
+  .mode-card .mc-en{font-family:var(--mono);font-size:.58rem;letter-spacing:.1em;color:var(--ink-soft);margin-left:auto}
+  .mode-card .mc-desc{font-family:var(--body);font-size:.82rem;color:var(--ink-soft);line-height:1.5}
+  .mode-card .mc-flow{font-family:var(--mono);font-size:.6rem;letter-spacing:.03em;color:var(--ink-soft);margin-top:9px;padding-top:9px;border-top:1px dashed var(--rule)}
+  .mode-card .mc-flow b{color:var(--stamp);font-weight:600}
+  .workflow-pick{margin:0 0 22px}
+  .workflow-pick .wf-head{font-family:var(--mono);font-size:.66rem;letter-spacing:.14em;color:var(--ink-soft);margin-bottom:10px}
+  .workflow-row{display:flex;flex-wrap:wrap;gap:10px}
+  .workflow-btn{
+    border:1.5px solid var(--rule);background:var(--card);padding:10px 13px;cursor:pointer;
+    font-family:var(--mono);font-size:.68rem;letter-spacing:.06em;color:var(--ink-soft);
+    transition:border-color .2s,box-shadow .2s,color .2s,background .2s;
+  }
+  .workflow-btn:hover{border-color:var(--stamp);color:var(--ink)}
+  .workflow-btn.sel{border-color:var(--stamp);box-shadow:3px 3px 0 var(--stamp);background:color-mix(in srgb,var(--stamp) 5%,transparent);color:var(--ink)}
+  .workflow-note{font-family:var(--body);font-size:.8rem;color:var(--ink-soft);line-height:1.5;margin-top:9px;max-width:66ch}
+
+  /* keyword candidate chips in result panel */
+  .kw-wrap{margin-top:6px}
+  .kw-chip{display:inline-block;font-family:var(--mono);font-size:.66rem;border:1px solid var(--rule);padding:3px 8px;margin:0 6px 6px 0;background:var(--bg)}
+  .kw-chip.acc{border-color:var(--ok);color:var(--ok)}
+  .rerun-note{border-left:3px solid var(--ember);padding:8px 0 8px 14px;margin-top:14px;font-family:var(--body);font-size:.84rem;color:var(--ink-soft);line-height:1.5}
+
+  /* ---- batch upload ---- */
+  .file-list{margin:0 0 14px;border:1px solid var(--rule);background:var(--card)}
+  .file-list .fl-head{font-family:var(--mono);font-size:.62rem;letter-spacing:.1em;color:var(--ink-soft);padding:9px 13px;border-bottom:1px solid var(--rule);display:flex;justify-content:space-between}
+  .fl-item{display:flex;align-items:center;gap:11px;padding:9px 13px;border-bottom:1px solid var(--rule)}
+  .fl-item:last-child{border-bottom:none}
+  .fl-item .fl-ic{opacity:.6}
+  .fl-item .fl-name{flex:1;font-size:.9rem;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .fl-item .fl-size{font-family:var(--mono);font-size:.62rem;color:var(--ink-soft);white-space:nowrap}
+  .fl-item .fl-x{font-family:var(--mono);font-size:.58rem;border:1px solid var(--rule);background:var(--bg);padding:4px 8px;cursor:pointer;letter-spacing:.06em}
+  .fl-item .fl-x:hover{border-color:var(--due-red);color:var(--due-red)}
+
+  .active-file{font-family:var(--mono);font-size:.7rem;letter-spacing:.06em;color:var(--ink-soft);margin:4px 0 10px}
+  .active-file b{color:var(--stamp)}
+
+  .queue{margin-top:18px;display:flex;flex-direction:column;gap:10px}
+  .job{border:1.5px solid var(--rule);background:var(--card);padding:12px 14px;transition:border-color .2s}
+  .job.active{border-color:var(--stamp);box-shadow:3px 3px 0 var(--stamp)}
+  .job .j-top{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+  .job .j-name{flex:1;min-width:0;font-size:.92rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .j-badge{font-family:var(--mono);font-size:.56rem;letter-spacing:.08em;padding:3px 8px;border:1px solid;white-space:nowrap}
+  .j-badge.queued{border-color:var(--ink-soft);color:var(--ink-soft)}
+  .j-badge.uploading,.j-badge.processing{border-color:var(--stamp);color:var(--stamp)}
+  .j-badge.done{border-color:var(--ok);color:var(--ok)}
+  .j-badge.out_of_scope{border-color:var(--ember);color:var(--ember)}
+  .j-badge.error{border-color:var(--due-red);color:var(--due-red)}
+  .progress-bar.small{height:4px;margin:0}
+  .job .j-stage{font-family:var(--mono);font-size:.6rem;color:var(--ink-soft);margin-top:7px;min-height:1em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .job .j-result{margin-top:9px}
+  .job .j-result .jr-line{font-family:var(--body);font-size:.82rem;color:var(--ink-soft);line-height:1.5}
+  .job .j-result .jr-line b{color:var(--ink)}
+  .job .j-result .actions{margin-top:9px;display:flex;gap:8px;flex-wrap:wrap}
+  .job .j-result .btn{font-size:.62rem;padding:6px 11px}
+
+  .batch-summary{border:1.5px solid var(--ink);background:var(--card);padding:16px;margin-top:18px}
+  .batch-summary .bs-head{font-family:var(--display);font-weight:600;font-size:1.05rem;margin-bottom:9px}
+  .batch-summary .bs-counts{font-family:var(--mono);font-size:.72rem;color:var(--ink-soft);letter-spacing:.04em;display:flex;gap:18px;flex-wrap:wrap;margin-bottom:12px}
+  .batch-summary .bs-counts b{color:var(--ink);font-size:1.1rem;margin-right:5px}
+  .batch-summary .actions{display:flex;gap:9px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+
+<nav class="bar">
+  <a class="logo" href="index.html"><b id="brand">litkb</b><span id="tagline">DOMAIN-NEUTRAL EVIDENCE ATLAS</span></a>
+  <div class="navlinks">
+    <a href="index.html">BROWSE</a>
+    <a href="search.html">SEARCH</a>
+    <a href="ingest.html" aria-current="page">INGEST</a>
+    <a href="review.html">REVIEW</a>
+    <a href="relations.html">RELATIONS</a>
+    <a href="reader.html?id=1&v=final-20260615">READING ROOM</a>
+    <a href="settings.html">SETTINGS</a>
+  </div>
+  <button class="lamp-toggle" title="Toggle after-hours light (L)">◐ LIGHT</button>
+  <button class="auth-logout" onclick="logout()">退出登录</button>
+</nav>
+
+<div class="databanner">
+  <b>◆ PIPELINE INGEST</b>
+  <span>两种上传模式 · <span class="mono">支持批量上传</span> · 处理完<span class="mono">送审而非直接入库</span> · 候选词经人审才进字典。</span>
+</div>
+
+<main class="ingest">
+  <h1>Add to the collection</h1>
+  <p class="lead">
+    先选择上传模式,再拖入<b>一个或多个 PDF</b>(支持批量)。系统会逐篇走 853 分阶段流程——解析、抽取证据单元、构建关系、生成 claim,
+    并从标题/摘要/正文挖掘候选术语。<b>处理完不直接入库</b>:文档与候选词都进
+    <a href="review.html">审核页</a>,人工批准后才入库 / 写入字典。
+  </p>
+
+  <!-- Mode selector -->
+  <div class="mode-pick">
+    <div class="mp-head">UPLOAD MODE — 上传模式</div>
+    <div class="mode-grid">
+      <div class="mode-card sel" id="modeDet" data-mode="deterministic" role="button" tabindex="0" aria-pressed="true">
+        <div class="mc-top">
+          <span class="mc-radio"></span>
+          <span class="mc-title">确定性文档</span>
+          <span class="mc-en">DETERMINISTIC</span>
+        </div>
+        <div class="mc-desc">你已人工确认这是目标领域文献。<b>绕过相关性闸门</b>,直接进入完整抽取链路。</div>
+        <div class="mc-flow">score → <b>强制 in_scope</b> → chunk → … → aggregate → 候选词送审</div>
+      </div>
+      <div class="mode-card" id="modeUnc" data-mode="uncertain" role="button" tabindex="0" aria-pressed="false">
+        <div class="mc-top">
+          <span class="mc-radio"></span>
+          <span class="mc-title">不确定性文档</span>
+          <span class="mc-en">UNCERTAIN</span>
+        </div>
+        <div class="mc-desc">交给系统判断相关性。<b>相关性闸门照常生效</b>;若判为领域外则不抽取,仅挖关键词候选。</div>
+        <div class="mc-flow">score-rule → score-llm → <b>闸门</b> → in_scope 才抽取 / out_of_scope 仅候选词</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="workflow-pick">
+    <div class="wf-head">WORKFLOW</div>
+    <div class="workflow-row">
+      <button class="workflow-btn sel" type="button" data-workflow="853" aria-pressed="true" disabled>853 V2</button>
+    </div>
+    <div class="workflow-note" id="workflowNote">
+      所有上传统一走 853 分阶段流程,导入到同一套数据表后进入<strong>审核队列</strong>;审核通过后才会出现在 Browse / Search。
+    </div>
+  </div>
+
+  <!-- Drop Zone (batch) -->
+  <div class="dropzone" id="dropzone">
+    <input type="file" id="fileInput" accept=".pdf,application/pdf" multiple>
+    <span class="icon">📄</span>
+    <span class="main-text">拖入一个或多个 PDF,或点击选择</span>
+    <span class="sub-text">DROP PDF FILES HERE — TARGET_CONTEXTCH UPLOAD SUPPORTED</span>
+  </div>
+
+  <!-- Selected file list (before processing) -->
+  <div class="file-list" id="fileList" style="display:none"></div>
+
+  <!-- Upload actions -->
+  <div class="actions" id="uploadActions" style="display:none">
+    <button class="btn primary" id="uploadBtn">BEGIN PROCESSING</button>
+    <button class="btn quiet" id="clearAllBtn">CLEAR ALL</button>
+    <span class="mono" style="font-size:.66rem;color:var(--ink-soft);letter-spacing:.06em" id="uploadHint">
+      文件就绪,点击开始处理
+    </span>
+  </div>
+
+  <!-- Batch processing area (hidden until start) -->
+  <div class="batch-area" id="batchArea" style="display:none">
+    <!-- active-file detailed pipeline grid -->
+    <div class="active-file" id="activeFileLabel"></div>
+    <div class="pipeline" id="pipeline" style="display:none">
+      <div class="p-head">PIPELINE PROGRESS</div>
+      <div id="stageList"></div>
+      <div class="progress-bar"><div class="fill" id="progressFill"></div></div>
+    </div>
+    <!-- compact per-file queue -->
+    <div class="queue" id="batchQueue"></div>
+    <!-- batch summary -->
+    <div id="batchSummary"></div>
+  </div>
+
+  <!-- Recent uploads -->
+  <div class="recent" id="recentSection">
+    <div class="r-head">RECENT UPLOADS</div>
+    <div id="recentList"></div>
+  </div>
+
+  <div class="config-note">
+    <b>连接后端:</b>
+    线上部署默认连接当前站点；本地页面默认连接 <code>http://localhost:8000</code>。
+    启动: <code>uvicorn server:app --reload --port 8000</code>。
+    本地默认使用 SQLite,无需 Docker / PostgreSQL;首次运行先执行 <code>litkb init</code> 建表即可。
+  </div>
+</main>
+
+<footer class="foot">
+  <span id="foot-left">© 2026 · the litkb reading room</span>
+  <span id="foot-right">QUIET, PLEASE 🔬</span>
+</footer>
+
+<script src="assets/app.js?v=final-20260615"></script>
+<script>
+brand.textContent = SITE.name; tagline.textContent = SITE.tagline;
+document.getElementById('foot-left').textContent = `© 2026 · the ${SITE.name} reading room`;
+document.getElementById('foot-right').textContent = `${SITE.edition} · QUIET, PLEASE 🔬`;
+
+/* ============================================================
+   Ingest Page Logic
+   ============================================================ */
+
+const isLocalPage = ['localhost', '127.0.0.1', '::1'].includes(location.hostname);
+const savedApiBase = localStorage.getItem('litkb.api_base');
+const API_BASE = isLocalPage
+  ? location.origin
+  : (savedApiBase || location.origin);
+async function guardedFetch(input, init) {
+  if (window.authFetch) return window.authFetch(input, init);
+  const auth = await import('./auth-guard.js');
+  window.logout = auth.logout;
+  await auth.requireLogin();
+  return auth.authFetch(input, init);
+}
+
+const STAGE_META = [
+  { id: 'upload',    icon: '↑', label: '文件上传',        label_en: 'Upload' },
+  { id: 'collect',   icon: '◇', label: '导入与去重',      label_en: 'Collect & Dedup' },
+  { id: 'parse',     icon: '⊞', label: 'PDF 解析',        label_en: 'PDF Parse' },
+  { id: 'clean',     icon: '≋', label: '文本清洗',        label_en: 'Text Clean' },
+  { id: 'score',     icon: '◈', label: '领域相关性评分',   label_en: 'Relevance Score' },
+  { id: 'chunk',     icon: '⊡', label: '结构切片 + 嵌入',  label_en: 'Chunk & Embed' },
+  { id: 'metadata',  icon: '✦', label: '元数据抽取',       label_en: 'Metadata' },
+  { id: 'extract',   icon: '⊕', label: '知识抽取',        label_en: 'Extraction' },
+  { id: 'grade',     icon: '◉', label: '证据分级',        label_en: 'Evidence Grade' },
+  { id: 'normalize', icon: '≡', label: '归一化',          label_en: 'Normalize' },
+  { id: 'aggregate', icon: '⊛', label: '声明聚合',        label_en: 'Aggregate' },
+  { id: 'keywords',  icon: '⌗', label: '关键词候选挖掘',   label_en: 'Keyword Mining' },
+];
+
+/* ===================== State ===================== */
+let selectedFiles = [];                 // File[] queued before processing
+let selectedMode = 'deterministic';     // applies to the whole batch
+let selectedWorkflow = '853';           // 仅保留 853 链路
+let batch = [];                         // job objects during processing
+let activeJob = null;
+let processing = false;
+
+/* ---- mode selector ---- */
+const modeCards = [document.getElementById('modeDet'), document.getElementById('modeUnc')];
+function pickMode(mode) {
+  selectedMode = mode;
+  modeCards.forEach(c => {
+    const on = c.dataset.mode === mode;
+    c.classList.toggle('sel', on);
+    c.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+  if (selectedFiles.length && !processing) renderFileList();
+}
+modeCards.forEach(c => {
+  c.addEventListener('click', () => pickMode(c.dataset.mode));
+  c.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pickMode(c.dataset.mode); } });
+});
+
+// 只有 853 一种链路,无需切换;保留引用避免后续代码报错。
+const workflowBtns = Array.from(document.querySelectorAll('[data-workflow]'));
+const workflowNote = document.getElementById('workflowNote');
+function pickWorkflow() { selectedWorkflow = '853'; }
+
+/* ---- DOM refs ---- */
+const dropzone = document.getElementById('dropzone');
+const fileInput = document.getElementById('fileInput');
+const fileListEl = document.getElementById('fileList');
+const uploadActions = document.getElementById('uploadActions');
+const uploadBtn = document.getElementById('uploadBtn');
+const clearAllBtn = document.getElementById('clearAllBtn');
+const batchArea = document.getElementById('batchArea');
+const pipeline = document.getElementById('pipeline');
+const stageList = document.getElementById('stageList');
+const progressFill = document.getElementById('progressFill');
+const activeFileLabel = document.getElementById('activeFileLabel');
+const batchQueue = document.getElementById('batchQueue');
+const batchSummary = document.getElementById('batchSummary');
+
+/* ===================== File selection (multiple) ===================== */
+function humanSize(bytes) {
+  if (bytes < 1024) return bytes + ' B';
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+  return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+}
+
+function addFiles(fileList) {
+  const incoming = Array.from(fileList || []);
+  let skipped = 0;
+  for (const f of incoming) {
+    if (!f.name.toLowerCase().endsWith('.pdf')) { skipped++; continue; }
+    if (selectedFiles.some(x => x.name === f.name && x.size === f.size)) continue;  // dedupe
+    selectedFiles.push(f);
+  }
+  if (skipped) toast(`已忽略 ${skipped} 个非 PDF 文件`);
+  renderFileList();
+}
+
+function removeFileAt(i) { selectedFiles.splice(i, 1); renderFileList(); }
+window.removeFileAt = removeFileAt;
+
+function renderFileList() {
+  if (!selectedFiles.length) {
+    fileListEl.style.display = 'none';
+    uploadActions.style.display = 'none';
+    fileListEl.innerHTML = '';
+    return;
+  }
+  const totalSize = selectedFiles.reduce((a, f) => a + f.size, 0);
+  fileListEl.innerHTML =
+    `<div class="fl-head"><span>已选 ${selectedFiles.length} 个 PDF</span><span>${humanSize(totalSize)}</span></div>` +
+    selectedFiles.map((f, i) => `
+      <div class="fl-item">
+        <span class="fl-ic">📎</span>
+        <span class="fl-name" title="${esc(f.name)}">${esc(f.name)}</span>
+        <span class="fl-size">${humanSize(f.size)}</span>
+        <button class="fl-x" onclick="removeFileAt(${i})">移除</button>
+      </div>`).join('');
+  fileListEl.style.display = '';
+  uploadActions.style.display = 'flex';
+  uploadBtn.disabled = false;
+  const modeLabel = selectedMode === 'deterministic' ? '确定性' : '不确定性';
+  const workflowLabel = '853 V2';
+  document.getElementById('uploadHint').textContent =
+    `${selectedFiles.length} 个文件就绪 · ${workflowLabel} · ${modeLabel}模式 · 逐篇处理`;
+}
+
+fileInput.addEventListener('change', (e) => { addFiles(e.target.files); fileInput.value = ''; });
+clearAllBtn.addEventListener('click', () => { selectedFiles = []; renderFileList(); });
+
+/* drag & drop (multiple) */
+dropzone.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.classList.add('dragover'); });
+dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+dropzone.addEventListener('drop', (e) => {
+  e.preventDefault();
+  dropzone.classList.remove('dragover');
+  if (e.dataTransfer.files && e.dataTransfer.files.length) addFiles(e.dataTransfer.files);
+});
+
+/* ===================== Stage UI (active file) ===================== */
+function buildStages() {
+  stageList.innerHTML = STAGE_META.map(s => `
+    <div class="stage pending" id="stage-${s.id}">
+      <div class="s-dot">${s.icon}</div>
+      <div class="s-label">${s.label} <span style="opacity:.5;font-size:.6rem">${s.label_en}</span></div>
+      <div class="s-detail" id="detail-${s.id}"></div>
+    </div>
+  `).join('');
+}
+
+function stageProgress(stages) {
+  let done = 0;
+  STAGE_META.forEach(s => { const st = stages[s.id]; if (st === 'done' || st === 'skipped') done++; });
+  return Math.round(done / STAGE_META.length * 100);
+}
+
+function updateStageUI(stages, currentStage, detail) {
+  STAGE_META.forEach(s => {
+    const el = document.getElementById('stage-' + s.id);
+    if (!el) return;
+    const detailEl = document.getElementById('detail-' + s.id);
+    const state = stages[s.id] || 'pending';
+    el.className = 'stage ' + state;
+    const dot = el.querySelector('.s-dot');
+    if (state === 'running') { dot.textContent = '⟳'; if (detail && s.id === currentStage) detailEl.textContent = detail; }
+    else if (state === 'done') dot.textContent = '✓';
+    else if (state === 'error') dot.textContent = '✗';
+    else if (state === 'skipped') { dot.textContent = '–'; if (detail) detailEl.textContent = detail; }
+    else dot.textContent = s.icon;
+  });
+  progressFill.style.width = stageProgress(stages) + '%';
+}
+
+/* ===================== Batch processing (sequential) ===================== */
+uploadBtn.addEventListener('click', () => { if (!processing) startBatch(selectedFiles.slice(), selectedMode, selectedWorkflow); });
+
+async function startBatch(files, mode, workflow) {
+  if (!files.length || processing) return;
+  processing = true;
+  uploadBtn.disabled = true;
+  dropzone.style.display = 'none';
+  fileListEl.style.display = 'none';
+  uploadActions.style.display = 'none';
+  batchSummary.innerHTML = '';
+  batchArea.style.display = '';
+
+  batch = files.map((f, i) => makeJob(f, mode, workflow, i));
+  batchQueue.innerHTML = '';
+  batch.forEach(j => batchQueue.appendChild(j.rowEl));
+
+  for (let i = 0; i < batch.length; i++) {
+    await runJob(batch[i], i + 1, batch.length);
+  }
+
+  processing = false;
+  activeJob = null;
+  activeFileLabel.innerHTML = '';
+  pipeline.style.display = 'none';
+  showBatchSummary();
+}
+
+let _jobSeq = 0;
+function makeJob(file, mode, workflow, idx) {
+  const id = 'job' + (_jobSeq++);
+  const row = document.createElement('div');
+  row.className = 'job';
+  row.id = id;
+  row.innerHTML = `
+    <div class="j-top">
+      <span class="mono" style="font-size:.6rem;color:var(--ink-soft)">${String(idx + 1).padStart(2, '0')}</span>
+      <span class="j-name" title="${esc(file.name)}">${esc(file.name)}</span>
+      <span class="j-badge queued" data-badge>排队中</span>
+    </div>
+    <div class="progress-bar small"><div class="fill" data-fill style="width:0%"></div></div>
+    <div class="j-stage" data-stage>等待开始…</div>
+    <div class="j-result" data-result></div>`;
+  return { id, file, mode, workflow, taskId: null, status: 'queued', result: null, error: null, rowEl: row };
+}
+
+const BADGE_TEXT = { queued: '排队中', uploading: '上传中', processing: '处理中', done: '已送审', out_of_scope: '领域外', error: '失败' };
+function setJobBadge(job, status) {
+  job.status = status;
+  const b = job.rowEl.querySelector('[data-badge]');
+  b.className = 'j-badge ' + status;
+  b.textContent = BADGE_TEXT[status] || status;
+}
+function setJobStage(job, text) { job.rowEl.querySelector('[data-stage]').textContent = text || ''; }
+function setJobFill(job, pct) { job.rowEl.querySelector('[data-fill]').style.width = pct + '%'; }
+
+function runJob(job, idx, total) {
+  return new Promise(async (resolve) => {
+    activeJob = job;
+    batch.forEach(j => j.rowEl.classList.toggle('active', j === job));
+    activeFileLabel.innerHTML = `正在处理 <b>${idx}/${total}</b> — ${esc(job.file.name)}`;
+    buildStages();
+    progressFill.style.width = '0%';
+    pipeline.style.display = '';
+    setJobBadge(job, 'uploading');
+    setJobStage(job, '上传中…');
+
+    try {
+      const form = new FormData();
+      form.append('file', job.file);
+      form.append('mode', job.mode);
+      form.append('workflow', job.workflow || '853');
+      const resp = await guardedFetch(API_BASE + '/api/upload', { method: 'POST', body: form });
+      if (!resp.ok) throw new Error(await resp.text());
+      const data = await resp.json();
+      job.taskId = data.task_id;
+      saveRecent(job.taskId, job.file.name, 'processing');
+      setJobBadge(job, 'processing');
+      setJobStage(job, '处理中…');
+      connectJobSSE(job, resolve);
+    } catch (err) {
+      setJobBadge(job, 'error');
+      setJobStage(job, '上传失败: ' + err.message);
+      job.error = err.message;
+      jobResult(job);
+      resolve();
+    }
+  });
+}
+
+function connectJobSSE(job, done) {
+  const es = new EventSource(API_BASE + '/api/process/' + job.taskId);
+  job._es = es;
+  let finished = false;
+  const finish = () => { if (!finished) { finished = true; try { es.close(); } catch (e) {} done(); } };
+
+  es.onmessage = (ev) => {
+    try {
+      const d = JSON.parse(ev.data);
+      if (activeJob === job) updateStageUI(d.stages, d.current_stage, d.stage_detail);
+      setJobFill(job, stageProgress(d.stages));
+      const cur = STAGE_META.find(s => s.id === d.current_stage);
+      if (cur && d.status === 'processing') setJobStage(job, '▶ ' + cur.label + (d.stage_detail ? ' · ' + d.stage_detail : ''));
+
+      if (d.status === 'done') {
+        const r = d.result || {};
+        setJobBadge(job, r.out_of_scope ? 'out_of_scope' : 'done');
+        job.result = r;
+        updateRecent(job.taskId, r.out_of_scope ? 'out_of_scope' : 'done');
+        jobResult(job);
+        finish();
+      } else if (d.status === 'error') {
+        setJobBadge(job, 'error');
+        job.error = d.error;
+        setJobStage(job, '✗ ' + (d.error || '处理出错'));
+        updateRecent(job.taskId, 'error');
+        jobResult(job);
+        finish();
+      }
+    } catch (e) { /* ignore parse errors */ }
+  };
+  es.onerror = () => { try { es.close(); } catch (e) {} pollJob(job, finish); };
+}
+
+async function pollJob(job, done) {
+  try {
+    const resp = await guardedFetch(API_BASE + '/api/status/' + job.taskId);
+    if (!resp.ok) {
+      const detail = await resp.text();
+      throw new Error(`状态查询失败 (${resp.status})${detail ? ': ' + detail : ''}`);
+    }
+    const d = await resp.json();
+    if (activeJob === job) updateStageUI(d.stages, d.current_stage);
+    setJobFill(job, stageProgress(d.stages));
+    if (d.status === 'done') {
+      const r = d.result || {};
+      setJobBadge(job, r.out_of_scope ? 'out_of_scope' : 'done'); job.result = r;
+      updateRecent(job.taskId, r.out_of_scope ? 'out_of_scope' : 'done'); jobResult(job); done();
+    } else if (d.status === 'error') {
+      setJobBadge(job, 'error'); job.error = d.error; setJobStage(job, '✗ ' + (d.error || '处理出错'));
+      updateRecent(job.taskId, 'error'); jobResult(job); done();
+    } else { setTimeout(() => pollJob(job, done), 2000); }
+  } catch (e) {
+    setJobBadge(job, 'error');
+    job.error = e.message || '后端连接中断';
+    setJobStage(job, '处理已中断: ' + job.error);
+    updateRecent(job.taskId, 'error');
+    jobResult(job);
+    done();
+  }
+}
+
+/* ---- per-job compact result ---- */
+function kwChips(km) {
+  if (!km) return '';
+  const acc = km.accepted || [], pool = km.pool || [];
+  if (!pool.length && !acc.length) return '';
+  const accSet = new Set(acc.map(x => String(x).toLowerCase()));
+  const chips = pool.slice(0, 12).map(t =>
+    `<span class="kw-chip ${accSet.has(String(t).toLowerCase()) ? 'acc' : ''}">${esc(t)}</span>`
+  ).join('');
+  return `<div class="kw-wrap" style="margin-top:6px">${chips}</div>`;
+}
+
+function jobResult(job) {
+  const box = job.rowEl.querySelector('[data-result]');
+  const r = job.result || {};
+  const km = r.keywords_mined || null;
+
+  if (job.status === 'error') {
+    box.innerHTML = `<div class="jr-line" style="color:var(--due-red)">✗ ${esc(job.error || '处理失败')}</div>`;
+    setJobStage(job, '');
+    return;
+  }
+  if (job.status === 'out_of_scope') {
+    const nAcc = km ? (km.n_accepted || 0) : 0;
+    box.innerHTML = `
+      <div class="jr-line">⊘ 判定为领域外,未进入抽取链路 · 候选术语 <b>${nAcc}</b> 个已入候选区。${km && km.suggest_rerun ? ' 发现较强候选——可考虑以确定性模式重跑。' : ''}</div>
+      ${kwChips(km)}
+      <div class="actions">
+        <button class="btn" data-rerun>以确定性模式重跑 →</button>
+        <a class="btn quiet" href="review.html#terms">词典候选 →</a>
+      </div>`;
+    const rb = box.querySelector('[data-rerun]');
+    if (rb) rb.addEventListener('click', () => rerunOne(job, rb));
+    setJobStage(job, '');
+    return;
+  }
+  // done / in_scope → 已送审
+  const nAdded = km ? (km.n_added || 0) : 0;
+  box.innerHTML = `
+    <div class="jr-line">✓ 已送审 · ${esc(r.title || '(标题待定)')}${r.evidence_tier ? ' · ' + esc(String(r.evidence_tier).toUpperCase()) : ''}${r.claims_count != null ? ' · ' + r.claims_count + ' claims' : ''} · 新候选 <b>${nAdded}</b> 词</div>
+    <div class="actions"><a class="btn quiet" href="review.html#docs">审核页 →</a></div>`;
+  setJobStage(job, '');
+}
+
+async function rerunOne(job, btn) {
+  if (processing) { toast('请等当前批次处理完再重跑'); return; }
+  if (btn) { btn.disabled = true; btn.textContent = '重跑中…'; }
+  processing = true;
+  uploadBtn.disabled = true;
+  batchSummary.innerHTML = '';
+  const njob = makeJob(job.file, 'deterministic', job.workflow || selectedWorkflow, batch.length);
+  batch.push(njob);
+  batchQueue.appendChild(njob.rowEl);
+  await runJob(njob, batch.length, batch.length);
+  processing = false;
+  activeJob = null;
+  activeFileLabel.innerHTML = '';
+  pipeline.style.display = 'none';
+  showBatchSummary();
+}
+
+function showBatchSummary() {
+  const done = batch.filter(j => j.status === 'done').length;
+  const oos = batch.filter(j => j.status === 'out_of_scope').length;
+  const err = batch.filter(j => j.status === 'error').length;
+  batchSummary.innerHTML = `
+    <div class="batch-summary">
+      <div class="bs-head">批次完成 · ${batch.length} 篇</div>
+      <div class="bs-counts">
+        <span><b>${done}</b>已送审</span>
+        <span><b>${oos}</b>领域外</span>
+        <span><b>${err}</b>失败</span>
+      </div>
+      <div class="jr-line" style="margin-bottom:12px">送审文档与词典候选都在审核页等待人工批准——<b>ingest 不直接入库</b>。</div>
+      <div class="actions">
+        ${done ? '<a class="btn primary" href="review.html#docs">前往审核页(文档)→</a>' : ''}
+        <a class="btn" href="review.html#terms">词典候选 →</a>
+        <button class="btn quiet" onclick="resetBatch()">再传一批</button>
+      </div>
+    </div>`;
+  toast(`批次完成 — ${done} 送审 / ${oos} 领域外 / ${err} 失败`);
+}
+
+function resetBatch() {
+  batch = [];
+  selectedFiles = [];
+  batchArea.style.display = 'none';
+  batchQueue.innerHTML = '';
+  batchSummary.innerHTML = '';
+  pipeline.style.display = 'none';
+  activeFileLabel.innerHTML = '';
+  dropzone.style.display = '';
+  renderFileList();
+  document.getElementById('uploadHint').textContent = '文件就绪,点击开始处理';
+}
+window.resetBatch = resetBatch;
+
+/* ---- Recent uploads (localStorage) ---- */
+
+const RECENT_KEY = 'litkb.ingest.recent';
+
+function getRecent() {
+  try { return JSON.parse(localStorage.getItem(RECENT_KEY) || '[]'); } catch(e) { return []; }
+}
+
+function saveRecent(taskId, filename, status) {
+  const list = getRecent();
+  list.unshift({ taskId, filename, status, ts: new Date().toISOString() });
+  if (list.length > 20) list.length = 20;
+  try { localStorage.setItem(RECENT_KEY, JSON.stringify(list)); } catch(e) {}
+  renderRecent();
+}
+
+function updateRecent(taskId, status) {
+  const list = getRecent();
+  const item = list.find(x => x.taskId === taskId);
+  if (item) item.status = status;
+  try { localStorage.setItem(RECENT_KEY, JSON.stringify(list)); } catch(e) {}
+  renderRecent();
+}
+
+function renderRecent() {
+  const list = getRecent();
+  const el = document.getElementById('recentList');
+  if (!list.length) {
+    el.innerHTML = '<div style="font-family:var(--mono);font-size:.7rem;color:var(--ink-soft);padding:14px 0">NO RECENT UPLOADS</div>';
+    return;
+  }
+  el.innerHTML = list.slice(0, 8).map(item => `
+    <div class="recent-item">
+      <div>
+        <div class="ri-name">${esc(item.filename)}</div>
+        <div style="font-family:var(--mono);font-size:.58rem;color:var(--ink-soft);margin-top:2px">${item.ts ? new Date(item.ts).toLocaleString() : ''}</div>
+      </div>
+      <span class="ri-status ${item.status}">${(item.status || 'unknown').toUpperCase()}</span>
+    </div>
+  `).join('');
+}
+
+renderRecent();
+</script>
+<script type="module">
+  import { requireLogin, logout } from "./auth-guard.js";
+  await requireLogin();
+
+  window.logout = logout;
+</script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+{# 相关性精筛提示词(W9 接入 LLM;W2 仅保证语法可编译与变量约定)。
+   渲染变量:rubric / glossary_terms / title / abstract #}
+你是领域 {{ domain_name }} 的文献筛选员。依据以下量规为文献的领域相关性打 1–5 分:
+
+{{ rubric }}
+
+领域核心术语(供参考):
+{% for term in glossary_terms %}- {{ term.canonical }}{% if term.aliases %}(别名:{{ term.aliases | join('、') }}){% endif %}
+{% endfor %}
+
+待评文献:
+标题:{{ title }}
+摘要:{{ abstract }}
+
+只输出 JSON:{"score": <1-5>, "reason": "<一句话理由>"}

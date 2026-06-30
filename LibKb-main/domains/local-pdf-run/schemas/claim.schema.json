@@ -1,0 +1,18 @@
+{
+  "$id": "claim.v1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "核心声明:实践 X 使指标 Y 发生变化 Z",
+  "type": "object",
+  "required": ["statement", "subject", "outcome", "direction", "source_span", "confidence"],
+  "additionalProperties": false,
+  "properties": {
+    "statement":   {"type": "string", "description": "一句话声明,如:实践X使指标Y变化Z"},
+    "subject":     {"type": "string", "description": "被研究的方法/实践/工具,需对齐到实体注册表"},
+    "outcome":     {"type": "string", "description": "被影响的指标"},
+    "direction":   {"enum": ["increase", "decrease", "no_effect", "mixed"]},
+    "effect_size": {"type": ["string", "null"]},
+    "context":     {"type": "string", "description": "适用条件/研究环境"},
+    "source_span": {"type": "string", "description": "支撑该声明的原文逐字片段(≤40词),用于回溯校验"},
+    "confidence":  {"type": "number", "minimum": 0, "maximum": 1}
+  }
+}

@@ -1,0 +1,20 @@
+Extract traceable structured claims from the literature chunk below.
+Follow the JSON Schema exactly. Do not add or remove fields.
+Prefer the clearest mechanism, relationship, measurement, or method statement.
+Use short phrases for subject and outcome.
+
+CRITICAL rules for source_span:
+- source_span MUST be a verbatim quote (≤40 words) copied directly from the chunk text below.
+- It must be the specific sentence or phrase that SUPPORTS the claim.
+- NEVER use section labels like "Article", "Abstract", "Introduction", "Methods" as source_span.
+- NEVER use the paper title as source_span.
+- If you cannot find a specific supporting sentence, do NOT create the claim — return [] instead.
+
+If no supported claim exists in the chunk, return [].
+
+{{ schema_json }}
+
+Chunk:
+{{ chunk_text }}
+
+Return a json array only.

@@ -1,0 +1,18 @@
+{# 结构化信息提取提示词(W12 接入)。渲染变量:schema_json / chunk_text #}
+从下面的文献片段中提取结构化声明。严格遵守此 JSON Schema(不得增删字段):
+
+{{ schema_json }}
+
+硬性要求:
+1. source_span 必须是片段中的**逐字原文**(≤40 词),不得改写;
+   ——它必须是支撑该声明的**具体句子或短语**,而非章节标签;
+   ——严禁使用 "Article"、"Abstract"、"Introduction"、"Methods" 等章节标题作为 source_span;
+   ——严禁使用论文标题作为 source_span;
+   ——如果在片段中找不到具体支撑句,不要编造,直接不输出该条声明。
+2. 无法支撑的字段宁缺毋滥,confidence 如实给出;
+3. 片段中没有可提取内容时输出空数组 []。
+
+文献片段:
+{{ chunk_text }}
+
+只输出 JSON 数组。

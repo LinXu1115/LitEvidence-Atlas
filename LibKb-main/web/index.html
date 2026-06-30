@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Browse — litkb reading room</title>
+<meta name="description" content="Browse the domain-specific literature base: graded, provenance-bearing records on how evidence accumulates across a research domain.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..700&family=Newsreader:ital,opsz,wght@0,6..72,300..600;1,6..72,300..600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/styles.css?v=final-20260615">
+</head>
+<body>
+
+<nav class="bar">
+  <a class="logo" href="index.html"><b id="brand">litkb</b><span id="tagline">DOMAIN-NEUTRAL EVIDENCE ATLAS</span></a>
+  <div class="navlinks">
+    <a href="index.html" aria-current="page">BROWSE</a>
+    <a href="search.html">SEARCH</a>
+    <a href="ingest.html">INGEST</a>
+    <a href="review.html">REVIEW</a>
+    <a href="relations.html">RELATIONS</a>
+    <a href="paper.html?id=1&v=final-20260615">RECORD</a>
+    <a href="reader.html?id=1&v=final-20260615">READING ROOM</a>
+    <a href="settings.html">SETTINGS</a>
+  </div>
+  <button class="lamp-toggle" title="Toggle after-hours light (L)">◐ LIGHT</button>
+  <button class="auth-logout" onclick="logout()">退出登录</button>
+</nav>
+
+<div class="databanner">
+  <b>◆ LOCAL SAMPLE</b>
+  <span>Snapshot generated from the 15 PDFs processed through the backend pipeline.</span>
+</div>
+
+<div class="page-head">
+  <p class="label">SHELF A · BROWSE THE COLLECTION</p>
+  <h1 class="reveal in">Force &amp; heat, on the shelf</h1>
+  <p>Riffle the open stacks of domain-specific research. Every record carries an evidence-tier stamp and the claims it supports. Filter by axis, approach, and strength — or just wander. Press <span class="mono">L</span> for after-hours light.</p>
+</div>
+
+<div class="wrap">
+  <aside class="filters">
+    <div class="fgroup">
+      <span class="label">AXIS</span>
+      <label class="check"><input type="checkbox" class="f-axis" value="mechanical" checked> ⊥ Mechanical</label>
+      <label class="check"><input type="checkbox" class="f-axis" value="outcome" checked> ≈ Outcome</label>
+      <label class="check"><input type="checkbox" class="f-axis" value="coupled" checked> ⊕ Coupled</label>
+    </div>
+    <div class="fgroup">
+      <span class="label">APPROACH</span>
+      <select id="f-method">
+        <option value="">All approaches</option>
+      </select>
+    </div>
+    <div class="fgroup">
+      <span class="label">MIN. EVIDENCE TIER</span>
+      <select id="f-tier">
+        <option value="0">Any tier</option>
+        <option value="3">T1 only (strongest)</option>
+        <option value="2">T2 and up</option>
+        <option value="1">T3 and up</option>
+      </select>
+    </div>
+    <div class="fgroup">
+      <span class="label">PUBLICATION YEAR</span>
+      <div class="yr">
+        <input type="number" id="f-from" value="2000" min="2000" max="2026" aria-label="From year">
+        <span class="mono" style="font-size:.7rem">—</span>
+        <input type="number" id="f-to" value="2026" min="2000" max="2026" aria-label="To year">
+      </div>
+    </div>
+    <div class="fgroup">
+      <span class="label">ACCESS</span>
+      <label class="check"><input type="checkbox" id="f-oa"> Open access only</label>
+      <label class="check"><input type="checkbox" id="f-data"> Has dataset</label>
+    </div>
+    <button class="btn quiet" id="resetBtn">RESET FILTERS</button>
+  </aside>
+
+  <main>
+    <div class="toolbar">
+      <span class="count"><b id="count">0</b> RECORDS ON THE SHELF</span>
+      <div class="qsearch"><input type="search" id="quick" placeholder="Filter by title, author, keyword…" aria-label="Quick filter"></div>
+      <div class="sorter">
+        <span class="label" style="margin:0">SORT</span>
+        <select id="sort">
+          <option value="rel">Relevance</option>
+          <option value="new">Newest first</option>
+          <option value="old">Oldest first</option>
+          <option value="cite">Most cited</option>
+          <option value="tier">Strongest evidence</option>
+        </select>
+      </div>
+    </div>
+    <div id="list"></div>
+    <div class="pager" id="pager" aria-label="Pagination"></div>
+  </main>
+</div>
+
+<footer class="foot">
+  <span id="foot-left">© 2026 · the litkb reading room</span>
+  <span id="foot-right">QUIET, PLEASE 🔬</span>
+</footer>
+
+<script src="assets/app.js?v=final-20260615"></script>
+<script>
+(async function boot() {
+const auth = await import('./auth-guard.js');
+window.logout = auth.logout;
+await auth.requireLogin();
+await DATA.load();
+/* brand + footer from SITE (rename in one place: assets/app.js) */
+brand.textContent = SITE.name; tagline.textContent = SITE.tagline;
+document.getElementById('foot-left').textContent = `© 2026 · the ${SITE.name} reading room`;
+document.getElementById('foot-right').textContent = `${SITE.edition} · QUIET, PLEASE 🔬`;
+
+/* populate approach options from the data */
+const methods = [...new Set(DATA.papers().map(p => p.method))].sort();
+$('#f-method').insertAdjacentHTML('beforeend', methods.map(m => `<option>${esc(m)}</option>`).join(''));
+
+const PER_PAGE = 6;
+let page = 1;
+const list = $('#list'), countEl = $('#count'), pager = $('#pager');
+
+function bestTier(mix){ return TIER.order(mix)[0] || null; }
+function activeAxes(){ return $$('.f-axis:checked').map(c => c.value); }
+
+function filtered(){
+  const q = $('#quick').value.trim().toLowerCase();
+  const axes = activeAxes();
+  const method = $('#f-method').value;
+  const minTier = +$('#f-tier').value;
+  const from = +$('#f-from').value || 0;
+  const to = +$('#f-to').value || 9999;
+  const oa = $('#f-oa').checked, data = $('#f-data').checked;
+  return DATA.papers().filter(p => {
+    if (!axes.includes(p.axis)) return false;
+    if (method && p.method !== method) return false;
+    if (minTier && TIER.rank(bestTier(p.tier_mix)) < minTier) return false;
+    if (p.year < from || p.year > to) return false;
+    if (oa && !p.oa) return false;
+    if (data && !p.has_data) return false;
+    if (q){
+      const hay = (p.title + ' ' + p.authors.join(' ') + ' ' + p.keywords.join(' ') + ' ' + p.abstract).toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+}
+function sorted(r){
+  const s = $('#sort').value;
+  const a = [...r];
+  if (s === 'new') a.sort((x,y)=> y.year - x.year);
+  else if (s === 'old') a.sort((x,y)=> x.year - y.year);
+  else if (s === 'cite') a.sort((x,y)=> y.cites - x.cites);
+  else if (s === 'tier') a.sort((x,y)=> TIER.rank(bestTier(y.tier_mix)) - TIER.rank(bestTier(x.tier_mix)) || y.cites - x.cites);
+  return a;
+}
+
+function render(){
+  const r = sorted(filtered());
+  countEl.textContent = r.length;
+  const pages = Math.max(1, Math.ceil(r.length / PER_PAGE));
+  if (page > pages) page = pages;
+  const slice = r.slice((page-1)*PER_PAGE, page*PER_PAGE);
+  list.innerHTML = slice.length ? slice.map(p => {
+    const t = bestTier(p.tier_mix);
+    const nClaims = DATA.claimsFor(p.id).length;
+    const [g, gl] = ctypeGlyph(p.axis);
+    return `
+    <article class="paper">
+      <div class="top">
+        <span class="callno">${esc(p.call)}</span>
+        <span class="tier ${TIER.cls(t)}">${TIER.label(t)}</span>
+        ${p.oa ? '<span class="tag ok">OPEN ACCESS</span>' : ''}
+      </div>
+      <h3><a href="paper.html?id=${p.id}&v=final-20260615">${esc(p.title)}</a></h3>
+      <p class="authors">${esc(p.authors.join('; '))}</p>
+      <p class="venue">${esc(p.venue)} · ${p.year}</p>
+      <p class="abs">${esc(p.abstract)}</p>
+      <div class="meta">
+        <span class="tag violet">${g} ${gl.toUpperCase()}</span>
+        <span class="tag">${esc(p.method.toUpperCase())}</span>
+        ${p.has_data ? '<span class="tag">DATASET</span>' : ''}
+        ${nClaims ? `<span class="tag">${nClaims} CLAIM${nClaims>1?'S':''}</span>` : ''}
+        <span class="cites">CITED BY <b>${p.cites}</b></span>
+      </div>
+    </article>`; }).join('')
+    : `<div class="empty">NO RECORDS MATCH. THE SHELF IS BARE — LOOSEN A FILTER OR TWO.</div>`;
+  pager.innerHTML = '';
+  for (let i = 1; i <= pages; i++){
+    const b = document.createElement('button');
+    b.textContent = i;
+    if (i === page) b.setAttribute('aria-current','true');
+    b.addEventListener('click', () => { page = i; render(); scrollTo({top:0,behavior:'smooth'}); });
+    pager.appendChild(b);
+  }
+}
+
+$$('.f-axis, #f-oa, #f-data').forEach(el => el.addEventListener('change', () => { page=1; render(); }));
+['f-method','f-tier','sort'].forEach(id => $('#'+id).addEventListener('change', () => { page=1; render(); }));
+['f-from','f-to'].forEach(id => $('#'+id).addEventListener('input', () => { page=1; render(); }));
+$('#quick').addEventListener('input', () => { page=1; render(); });
+$('#resetBtn').addEventListener('click', () => {
+  $$('.f-axis').forEach(c => c.checked = true);
+  $('#f-oa').checked = false; $('#f-data').checked = false;
+  $('#f-method').value = ''; $('#f-tier').value = '0';
+  $('#f-from').value = 2000; $('#f-to').value = 2026;
+  $('#quick').value = ''; $('#sort').value = 'rel';
+  page = 1; render(); toast('Filters returned to the front desk.');
+});
+render();
+})();
+</script>
+<script type="module">
+  import { requireLogin, logout } from "./auth-guard.js";
+  await requireLogin();
+
+  window.logout = logout;
+</script>
+</body>
+</html>

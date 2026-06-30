@@ -1,0 +1,19 @@
+# 证据等级定义(§3.5)。实证研究类领域的常见分法,换领域时整体可替换。
+version: 1
+tiers:
+  - id: T1
+    label: "受控实验 / 系统综述"
+    criteria: ["randomized or controlled experiment", "systematic review with protocol"]
+  - id: T2
+    label: "准实验 / 大样本观察研究"
+  - id: T3
+    label: "案例研究 / 小样本调查"
+  - id: T4
+    label: "经验报告 / 观点文章"
+classifier_hints:
+  T1: ["control group", "randomly assigned", "PRISMA"]
+  T3: ["case study", "we interviewed"]
+aggregation:
+  rule: best_tier_with_count        # 取最高等级并附计数,如 T1×2 / T3×5
+  conflict_flag: true               # direction 互相矛盾 → conflicted,进人审
+  claim_schema: claim.v1            # 哪个提取 schema 承载可聚合声明(W17;字段名用默认约定)

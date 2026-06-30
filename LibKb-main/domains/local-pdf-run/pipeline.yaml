@@ -1,0 +1,7 @@
+chunking: {strategy: structure_aware, target_tokens: 800, overlap_tokens: 120}
+extraction: {model: "deepseek-chat", temperature: 0, max_retries: 2, batch_size: 8, confidence_threshold: 0.45}
+review_sampling:
+  relevance: 0.10
+  extraction: 0.15
+  grading: 0.20
+export: {formats: [markdown, jsonl, csv, bibtex]}

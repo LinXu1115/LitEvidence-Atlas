@@ -1,0 +1,8 @@
+# 运行参数(§3.6)。无 version 字段:随调随用,变更走 git 历史。
+chunking: {strategy: structure_aware, target_tokens: 800, overlap_tokens: 120}
+extraction: {model: "claude-sonnet-4-6", temperature: 0, max_retries: 2, batch_size: 8, confidence_threshold: 0.6}
+review_sampling:
+  relevance: 0.10
+  extraction: 0.15
+  grading: 0.20
+export: {formats: [markdown, jsonl, csv, bibtex]}

@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Reading room | litkb</title>
+<meta name="description" content="Read the source PDF with summary, ask, translate, and provenance tools.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..700&family=Newsreader:ital,opsz,wght@0,6..72,300..600;1,6..72,300..600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/styles.css?v=reader-pdf-20260615">
+<style>
+  .databanner b{letter-spacing:.14em}
+  .reader{grid-template-columns:minmax(0,1fr) minmax(320px,390px);align-items:start}
+  .article.pdf-stage{padding:0;background:transparent;border:0;max-width:none}
+  .pdf-topbar{position:relative;z-index:5;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 0 14px;background:var(--paper)}
+  .pdf-title{font-family:var(--mono);font-size:.62rem;letter-spacing:.12em;color:var(--ink-soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:52vw}
+  .pdf-title b{color:var(--ink);font-weight:600}
+  .pdf-actions{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+  .pdf-actions .btn{padding:7px 11px}
+  .pdf-stack{display:flex;flex-direction:column;align-items:center;gap:18px;padding-bottom:42px}
+  .pdf-page{position:relative;background:var(--card);box-shadow:0 10px 28px rgba(20,18,10,.12);border:1px solid var(--rule)}
+  .pdf-page canvas{display:block;width:100%;height:auto}
+  .pdf-page-num{position:absolute;right:8px;bottom:6px;font-family:var(--mono);font-size:.54rem;letter-spacing:.08em;color:var(--ink-soft);background:color-mix(in srgb,var(--card) 84%,transparent);padding:2px 5px}
+  .pdf-text-layer{position:absolute;inset:0;overflow:hidden;line-height:1;opacity:.2}
+  .pdf-text-layer span{position:absolute;white-space:pre;transform-origin:0 0;color:transparent;cursor:text}
+  .pdf-text-layer ::selection{background:color-mix(in srgb,var(--stamp) 32%,transparent)}
+  .pdf-error{border:1.5px dashed var(--rule);padding:18px;color:var(--ink-soft);font-family:var(--body);line-height:1.55;background:var(--card)}
+  #selbar{position:fixed;z-index:850;display:none;font-family:var(--mono);font-size:.64rem;font-weight:600;letter-spacing:.08em}
+  #selbar button,#selbar #explain{position:static;display:block;font-family:var(--mono);font-size:.64rem;font-weight:600;letter-spacing:.08em;border:2px solid var(--ink);background:var(--card);padding:8px 12px;cursor:pointer;color:var(--ink);box-shadow:3px 3px 0 var(--stamp)}
+  #selbar button:hover,#selbar #explain:hover{background:var(--stamp);color:var(--card)}
+  #selbar button+button{border-left:none;box-shadow:3px 3px 0 var(--stamp)}
+  .ai{position:sticky;top:86px;max-height:calc(100vh - 100px)}
+  .ai-body{max-height:calc(100vh - 235px);overflow:auto}
+  .ask-notice{font-family:var(--body);font-size:.86rem;line-height:1.5;color:var(--ink-soft);border:1.5px dashed var(--rule);padding:10px 12px;margin-bottom:12px;background:transparent}
+  .ask-notice a{color:var(--stamp)}
+  .ask-notice.live{border-style:solid;border-color:color-mix(in srgb,var(--ok) 55%,var(--rule));color:var(--ink)}
+  .msg .modeline{display:block;margin-top:9px;padding-top:8px;border-top:1px solid var(--rule);font-family:var(--mono);font-size:.55rem;letter-spacing:.06em;color:var(--ink-soft)}
+  .rate{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .rate .rate-q{font-family:var(--mono);font-size:.55rem;letter-spacing:.1em;color:var(--ink-soft)}
+  .rate button{font-family:var(--mono);font-size:.56rem;letter-spacing:.06em;border:1px solid var(--ink-soft);color:var(--ink-soft);padding:3px 8px;background:transparent}
+  .rate button:hover{border-color:var(--stamp);color:var(--stamp)}
+  .rate button.on{background:var(--ink);color:var(--card);border-color:var(--ink)}
+  .rate .rate-note{flex:1;min-width:140px;font-size:.8rem;padding:5px 8px}
+  .trans-lang{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+  .trans-lang select{font-family:var(--mono);font-size:.72rem;padding:5px 8px;border:1.5px solid var(--rule);background:var(--card);color:var(--ink)}
+  .trans-list{display:flex;flex-direction:column;gap:10px}
+  .trans-card{border:1px solid var(--rule);padding:10px 12px;background:var(--card)}
+  .trans-src{font-family:var(--mono);font-size:.68rem;line-height:1.45;color:var(--ink-soft);border-bottom:1px solid var(--rule);padding-bottom:7px;margin-bottom:8px}
+  .trans-out{font-family:var(--body);font-size:.95rem;line-height:1.6;color:var(--ink)}
+  .trans-meta{font-family:var(--mono);font-size:.56rem;letter-spacing:.08em;color:var(--ink-soft);margin-top:6px}
+  @media (max-width:900px){
+    .reader{grid-template-columns:1fr}
+    .ai{position:relative;top:auto;max-height:none}
+    .ai-body{max-height:none}
+    .pdf-title{max-width:100%}
+  }
+</style>
+</head>
+<body>
+
+<div id="progress" aria-hidden="true"></div>
+<div id="selbar">
+  <button id="explain">EXPLAIN</button>
+  <button id="transsel">TRANSLATE</button>
+</div>
+
+<nav class="bar">
+  <a class="logo" href="index.html"><b id="brand">litkb</b><span id="tagline">DOMAIN-NEUTRAL EVIDENCE ATLAS</span></a>
+  <div class="navlinks">
+    <a href="index.html">BROWSE</a>
+    <a href="search.html">SEARCH</a>
+    <a href="ingest.html">INGEST</a>
+    <a href="review.html">REVIEW</a>
+    <a href="relations.html">RELATIONS</a>
+    <a href="paper.html?id=1&v=reader-pdf-20260615" id="nav-record">RECORD</a>
+    <a href="reader.html?id=1&v=reader-pdf-20260615" aria-current="page">READING ROOM</a>
+    <a href="settings.html">SETTINGS</a>
+  </div>
+  <button class="lamp-toggle" title="Toggle after-hours light (L)">LIGHT</button>
+  <button class="auth-logout" onclick="logout()">退出登录</button>
+</nav>
+
+<div class="databanner">
+  <b>PDF READING ROOM</b>
+  <span>Source PDF on the left. Summary, ask, translate, and provenance tools stay in the margin.</span>
+</div>
+
+<div class="reader">
+  <main class="article pdf-stage" id="article">
+    <div class="pdf-topbar">
+      <span class="pdf-title" id="pdfTitle">LOADING RECORD</span>
+      <div class="pdf-actions">
+        <a class="btn quiet" id="recordLink" href="paper.html?id=1&v=reader-pdf-20260615">BACK TO RECORD</a>
+        <a class="btn quiet" id="pdfOpen" href="#" target="_blank" rel="noopener">OPEN SOURCE PDF</a>
+      </div>
+    </div>
+    <div class="pdf-stack" id="pdfStack">
+      <div class="pdf-error">Loading source PDF...</div>
+    </div>
+  </main>
+
+  <aside class="ai" aria-label="Cited reading assistant">
+    <div class="ai-head"><span class="ai-dot"></span><b>MARGINALIA | CITED READING ASSISTANT</b></div>
+    <div class="ai-tabs" role="tablist">
+      <button role="tab" aria-selected="true" data-pane="summary">SUMMARY</button>
+      <button role="tab" aria-selected="false" data-pane="ask">ASK</button>
+      <button role="tab" aria-selected="false" data-pane="trans">TRANSLATE</button>
+      <button role="tab" aria-selected="false" data-pane="prov">PROVENANCE</button>
+    </div>
+
+    <div class="ai-body">
+      <div class="ai-pane" id="pane-summary">
+        <div class="tldr">
+          <span class="label">RECORD SUMMARY</span>
+          <p id="tldr-text"></p>
+        </div>
+      </div>
+
+      <div class="ai-pane" id="pane-ask" hidden>
+        <div class="ask-notice" id="askNotice"></div>
+        <div class="chat" id="chat">
+          <div class="msg ai-m">I answer from this record's source text and linked claims. Select PDF text and choose "Explain this" for a passage-level answer.</div>
+          <div class="chips" id="chips"></div>
+        </div>
+      </div>
+
+      <div class="ai-pane" id="pane-trans" hidden>
+        <div class="trans-lang">
+          <select id="transLang">
+            <option value="zh">Chinese</option>
+            <option value="en">English</option>
+            <option value="ja">Japanese</option>
+            <option value="de">German</option>
+            <option value="fr">French</option>
+            <option value="es">Spanish</option>
+            <option value="ko">Korean</option>
+          </select>
+          <span class="label" style="align-self:center">TARGET LANGUAGE</span>
+        </div>
+        <div id="transEmpty" class="gloss-empty">Select text in the PDF, then use the floating Translate button or open this tab.</div>
+        <div id="transList" class="trans-list"></div>
+      </div>
+
+      <div class="ai-pane provrail" id="pane-prov" hidden>
+        <span class="label">CLAIMS THIS RECORD SUPPORTS</span>
+        <div id="provlist"></div>
+      </div>
+    </div>
+
+    <form class="ai-input" id="askForm">
+      <input id="askInput" type="text" placeholder="Ask Marginalia, answers are cited" aria-label="Ask the cited assistant" autocomplete="off">
+      <button type="submit">ASK</button>
+    </form>
+  </aside>
+</div>
+
+<script src="assets/app.js?v=reader-pdf-20260615"></script>
+<script src="assets/llm.js"></script>
+<script src="data/papers.js?v=reader-pdf-20260615"></script>
+<script src="data/claims.js?v=reader-pdf-20260615"></script>
+<script>
+ (async function boot() {
+const auth = await import('./auth-guard.js');
+window.logout = auth.logout;
+await auth.requireLogin();
+await DATA.load();
+brand.textContent = SITE.name;
+tagline.textContent = SITE.tagline;
+
+const ID = param('id', '1');
+const STATIC_RECORD = DATA.paper(ID);
+let ACTIVE = STATIC_RECORD ? JSON.parse(JSON.stringify(STATIC_RECORD)) : null;
+let PDF_TEXT = '';
+let SELECTED_TEXT = '';
+
+const article = document.getElementById('article');
+const pdfStack = document.getElementById('pdfStack');
+const pdfTitle = document.getElementById('pdfTitle');
+const pdfOpen = document.getElementById('pdfOpen');
+const recordLink = document.getElementById('recordLink');
+const navRecord = document.getElementById('nav-record');
+
+function setRecordLinks(id) {
+  const recordUrl = `paper.html?id=${id || 1}&v=reader-pdf-20260615`;
+  navRecord.href = recordUrl;
+  recordLink.href = recordUrl;
+}
+setRecordLinks(ACTIVE ? ACTIVE.id : ID);
+
+const prog = document.getElementById('progress');
+addEventListener('scroll', () => {
+  const max = document.documentElement.scrollHeight - innerHeight;
+  prog.style.width = (max > 0 ? (scrollY / max * 100) : 0) + '%';
+}, { passive: true });
+
+const tabs = $$('.ai-tabs button');
+function showPane(name) {
+  tabs.forEach((t) => t.setAttribute('aria-selected', String(t.dataset.pane === name)));
+  $$('.ai-pane').forEach((p) => { p.hidden = p.id !== 'pane-' + name; });
+}
+tabs.forEach((t) => t.addEventListener('click', () => {
+  showPane(t.dataset.pane);
+  if (t.dataset.pane === 'trans') {
+    const txt = getSelectedText();
+    if (txt) doTranslate(txt);
+  }
+}));
+
+function recordPdfUrl(record) {
+  return record && (record.pdf_url || (record.pdf_available === false ? null : `/api/document/${record.id}/pdf`));
+}
+async function guardedFetch(input, init) {
+  if (window.authFetch) return window.authFetch(input, init);
+  const auth = await import('./auth-guard.js');
+  window.logout = auth.logout;
+  await auth.requireLogin();
+  return auth.authFetch(input, init);
+}
+function recordSummary(record) {
+  return (
+    record.summary ||
+    record.abstract ||
+    (record.body && record.body[0] && record.body[0].paras && record.body[0].paras[0]) ||
+    'No summary is available for this record.'
+  );
+}
+function renderSummary(record) {
+  document.getElementById('tldr-text').textContent = recordSummary(record);
+}
+function updateRecordChrome(record) {
+  if (!record) {
+    document.title = 'Record not found | litkb';
+    pdfTitle.innerHTML = '<b>RECORD NOT FOUND</b>';
+    pdfStack.innerHTML = '<div class="pdf-error">No record matches this id in the current snapshot.</div>';
+    pdfOpen.hidden = true;
+    return;
+  }
+  document.title = `${record.title || 'Record'} | Reading room`;
+  pdfTitle.innerHTML = `<b>${esc(record.call || 'PDF')}</b> | ${esc(record.title || 'Untitled')}`;
+  setRecordLinks(record.id);
+  const url = recordPdfUrl(record);
+  if (url) {
+    pdfOpen.hidden = false;
+    pdfOpen.href = url;
+  } else {
+    pdfOpen.hidden = true;
+  }
+  renderSummary(record);
+}
+
+function bodyPlainText(record) {
+  if (!record) return '';
+  const parts = [];
+  if (record.abstract) parts.push(`[Abstract]\n${record.abstract}`);
+  (record.body || []).forEach((sec, idx) => {
+    const paras = Array.isArray(sec.paras) ? sec.paras : [];
+    if (paras.length) parts.push(`[${idx + 1}] ${sec.h || 'Section'}\n${paras.join('\n')}`);
+  });
+  return parts.join('\n\n');
+}
+function articlePlainText() {
+  return PDF_TEXT || bodyPlainText(ACTIVE) || recordSummary(ACTIVE);
+}
+
+async function ensurePdfJs() {
+  if (window.PDFLoader && PDFLoader._ensure) return await PDFLoader._ensure();
+  throw new Error('PDF.js loader is unavailable.');
+}
+
+async function renderPdf(record) {
+  const url = recordPdfUrl(record);
+  if (!url) {
+    pdfStack.innerHTML = '<div class="pdf-error">No source PDF is available for this record.</div>';
+    return;
+  }
+  pdfStack.innerHTML = '<div class="pdf-error">Rendering source PDF...</div>';
+  try {
+    const pdfjsLib = await ensurePdfJs();
+    const res = await guardedFetch(url, { cache: 'no-store' });
+    if (!res.ok) throw new Error('PDF request failed: HTTP ' + res.status);
+    const buf = await res.arrayBuffer();
+    const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+    pdfStack.innerHTML = '';
+    const allText = [];
+    for (let i = 1; i <= pdf.numPages; i += 1) {
+      const page = await pdf.getPage(i);
+      const base = page.getViewport({ scale: 1 });
+      const available = Math.max(320, article.clientWidth - 12);
+      const scale = Math.max(.72, Math.min(1.45, available / base.width));
+      const viewport = page.getViewport({ scale });
+      const wrap = document.createElement('section');
+      wrap.className = 'pdf-page';
+      wrap.style.width = `${viewport.width}px`;
+      wrap.style.height = `${viewport.height}px`;
+
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      canvas.width = Math.floor(viewport.width);
+      canvas.height = Math.floor(viewport.height);
+      canvas.style.width = `${viewport.width}px`;
+      canvas.style.height = `${viewport.height}px`;
+      wrap.appendChild(canvas);
+
+      const layer = document.createElement('div');
+      layer.className = 'pdf-text-layer';
+      wrap.appendChild(layer);
+
+      const pageNum = document.createElement('div');
+      pageNum.className = 'pdf-page-num';
+      pageNum.textContent = `PAGE ${i}`;
+      wrap.appendChild(pageNum);
+      pdfStack.appendChild(wrap);
+
+      await page.render({ canvasContext: ctx, viewport }).promise;
+      const textContent = await page.getTextContent();
+      allText.push(`[p.${i}] ` + textContent.items.map((it) => it.str).join(' '));
+      if (pdfjsLib.renderTextLayer) {
+        await pdfjsLib.renderTextLayer({
+          textContentSource: textContent,
+          container: layer,
+          viewport,
+          textDivs: [],
+        }).promise;
+      }
+    }
+    PDF_TEXT = allText.join('\n\n').replace(/\s+/g, ' ').trim();
+    updateNotice();
+  } catch (err) {
+    console.error(err);
+    pdfStack.innerHTML = `<div class="pdf-error">Could not render the PDF preview.<br><br>${esc(err.message || err)}<br><br><a href="${url}" target="_blank" rel="noopener">Open the source PDF in a new tab</a></div>`;
+  }
+}
+
+async function hydrateRecordFromApi() {
+  if (!ACTIVE) {
+    updateRecordChrome(null);
+    return;
+  }
+  try {
+    const res = await guardedFetch(`/api/document/${ACTIVE.id}`, { cache: 'no-store' });
+    if (res.ok) {
+      const detail = await res.json();
+      ACTIVE = { ...ACTIVE, ...detail };
+    }
+  } catch (err) {
+    console.warn('reader hydrate failed', err);
+  }
+  updateRecordChrome(ACTIVE);
+  renderProv();
+  buildChips();
+  await renderPdf(ACTIVE);
+}
+
+const myClaims = ACTIVE ? DATA.claimsFor(ACTIVE.id) : [];
+function evId(claimId, docId) { return `ev-${claimId}-${docId}`; }
+function renderProv() {
+  const wrap = document.getElementById('provlist');
+  if (!ACTIVE) { wrap.innerHTML = ''; return; }
+  if (!myClaims.length) {
+    wrap.innerHTML = '<div class="gloss-empty">No aggregated claims cite this record in the current snapshot.</div>';
+    return;
+  }
+  const evRow = (c, e) => {
+    const isThis = String(e.document_id) === String(ACTIVE.id);
+    return `<div class="ev" id="${evId(c.claim_id, e.document_id)}" style="${isThis ? 'background:color-mix(in srgb,var(--stamp) 7%,transparent);padding:8px;margin:-4px' : ''}">
+      <span class="tier ${TIER.cls(e.tier)}" style="align-self:start">${TIER.label(e.tier)}</span>
+      <div>
+        <div class="src">${isThis ? 'THIS RECORD' : `<a href="paper.html?id=${e.document_id}&v=reader-pdf-20260615" style="color:var(--stamp)">${esc(e.title)} (${e.year})</a>`} | ${esc(e.section_path || '')} | w=${e.weight}</div>
+        <div class="span"><b>span</b> "${esc(e.source_span || '')}"</div>
+      </div></div>`;
+  };
+  wrap.innerHTML = myClaims.map((c) => {
+    const [g] = ctypeGlyph(c.axis);
+    return `<div class="claimcard reveal in">
+      <div class="chead">
+        <span class="tier ${TIER.cls(c.aggregate_tier)}">${TIER.label(c.aggregate_tier)} | AGGREGATE</span>
+        ${c.conflicted ? '<span class="stamp-contested">CONTESTED</span>' : ''}
+        <span class="ctype">${g} <b>${esc(c.axis)}</b></span>
+        <span class="mono" style="font-size:.58rem;color:var(--ink-soft);margin-left:auto">${esc(c.claim_id)} | ${c.evidence.length} SOURCE${c.evidence.length > 1 ? 'S' : ''}</span>
+      </div>
+      <div class="stmt">${esc(c.statement)}</div>
+      <div class="so"><span>${esc(c.subject)}</span><span class="arrow">-> ${esc(c.direction)} -></span><span>${esc(c.outcome)}</span></div>
+      <div class="evlist">${c.evidence.map((e) => evRow(c, e)).join('')}</div>
+    </div>`;
+  }).join('');
+}
+
+const chat = document.getElementById('chat');
+function addMsg(cls, html) {
+  const d = document.createElement('div');
+  d.className = 'msg ' + cls;
+  d.innerHTML = html;
+  chat.appendChild(d);
+  d.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  return d;
+}
+function shortTitle(t) { return t.length > 26 ? t.slice(0, 26) + '...' : t; }
+function citeRow(cites) {
+  if (!cites.length) return '';
+  const chips = cites.map((c, i) => {
+    const e = c.ev;
+    return `<a class="cref" data-claim="${c.claim.claim_id}" data-doc="${e.document_id}" title="${esc(e.title)} | ${TIER.label(e.tier)}">[${i + 1}] ${esc(shortTitle(e.title))} | ${TIER.label(e.tier)}</a>`;
+  }).join('');
+  return `<div class="cites">${chips}</div>`;
+}
+function claimCites(c) { return (c.evidence || []).map((e) => ({ claim: c, ev: e })); }
+function answerFor(q) {
+  const text = q.toLowerCase();
+  if (/(aging|cancer|cure|covid|diet|exercise|clinical)/.test(text)) return { kind: 'noev' };
+  let best = null;
+  let bestScore = 0;
+  myClaims.forEach((c) => {
+    const hay = (c.statement + ' ' + c.subject + ' ' + c.outcome + ' ' + c.direction + ' ' + c.axis).toLowerCase();
+    let score = 0;
+    text.split(/\W+/).filter((w) => w.length > 3).forEach((w) => { if (hay.includes(w)) score += 1; });
+    if (score > bestScore) { bestScore = score; best = c; }
+  });
+  if (best && bestScore > 0) {
+    const dir = best.direction ? ` <b>${esc(best.direction)}</b> ` : ' is linked to ';
+    const body = `On the evidence filed here, <b>${esc(best.subject)}</b>${dir}<b>${esc(best.outcome)}</b>. `
+      + (best.conflicted
+        ? 'This claim is <span class="noev">CONTESTED</span>, so treat it as unsettled.'
+        : `This is graded <b>${TIER.label(best.aggregate_tier)}</b> across ${best.evidence.length} record${best.evidence.length > 1 ? 's' : ''}.`);
+    return { kind: 'cited', body, cites: claimCites(best) };
+  }
+  return { kind: 'scope' };
+}
+function claimsDigest() {
+  if (!myClaims.length) return '(no aggregated claims on file for this record)';
+  return myClaims.map((c) => {
+    const head = `[${c.claim_id}] (${TIER.label(c.aggregate_tier)}${c.conflicted ? ', CONTESTED' : ''}) ${c.subject} -> ${c.direction} -> ${c.outcome}`;
+    const stmt = `   statement: ${c.statement}`;
+    const ev = (c.evidence || []).map((e) =>
+      `   | ${e.title} (${e.year}) ${e.section_path || ''} [${TIER.label(e.tier)}] "${(e.source_span || '').slice(0, 160)}"`
+    ).join('\n');
+    return head + '\n' + stmt + (ev ? '\n' + ev : '');
+  }).join('\n\n');
+}
+function renderStream(node, full) { node.innerHTML = esc(full).replace(/\n/g, '<br>'); }
+function attachRating(node, meta) {
+  const bar = document.createElement('div');
+  bar.className = 'rate';
+  bar.innerHTML = `<span class="rate-q">USEFUL?</span>
+    <button type="button" data-r="up">YES</button>
+    <button type="button" data-r="down">NO</button>
+    <input type="text" class="rate-note" placeholder="optional note" hidden>`;
+  node.appendChild(bar);
+  let idx = null;
+  let rating = null;
+  const noteEl = bar.querySelector('.rate-note');
+  bar.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    rating = b.dataset.r;
+    [...bar.querySelectorAll('button')].forEach((x) => x.classList.toggle('on', x === b));
+    noteEl.hidden = false;
+    noteEl.focus();
+    if (idx === null) idx = EvalLog.add({ record_id: meta.record_id, source: meta.source, model: meta.model, question: meta.question, answer: meta.answer, rating, note: noteEl.value.trim() });
+    else EvalLog.update(idx, { rating });
+    toast('Rating saved.');
+  });
+  noteEl.addEventListener('change', () => {
+    const note = noteEl.value.trim();
+    if (idx === null) idx = EvalLog.add({ record_id: meta.record_id, source: meta.source, model: meta.model, question: meta.question, answer: meta.answer, rating, note });
+    else EvalLog.update(idx, { note });
+  });
+}
+function respondLocal(q) {
+  const think = addMsg('think', 'MARGINALIA IS CHECKING THE EVIDENCE...');
+  setTimeout(() => {
+    think.remove();
+    const a = answerFor(q);
+    if (a.kind === 'noev') {
+      addMsg('ai-m', `<span class="noev">NO EVIDENCE ON FILE.</span> Nothing in this record's graded evidence speaks to that question.`);
+    } else if (a.kind === 'scope') {
+      const subjects = [...new Set(myClaims.map((c) => c.subject))].slice(0, 3).join(', ');
+      addMsg('ai-m', `I can only speak to the claims filed against this record${subjects ? `, for example ${esc(subjects)}` : ''}.`);
+    } else {
+      addMsg('ai-m', a.body + citeRow(a.cites));
+    }
+  }, 500);
+}
+async function respondLLM(q) {
+  const think = addMsg('think', 'MARGINALIA IS READING...');
+  const node = addMsg('ai-m', '');
+  node.hidden = true;
+  const cfg = LLM.getConfig();
+  let answer = '';
+  try {
+    answer = await LLM.askArticle({
+      question: q,
+      sourceTitle: ACTIVE ? ACTIVE.title : '(record)',
+      sourceText: articlePlainText(),
+      claimsDigest: claimsDigest(),
+      onToken: (delta, full) => {
+        if (node.hidden) { node.hidden = false; think.remove(); }
+        renderStream(node, full);
+        node.scrollIntoView({ behavior: 'smooth', block: 'end' });
+      }
+    });
+  } catch (err) {
+    think.remove();
+    node.remove();
+    addMsg('ai-m', `<span class="noev">MODEL ERROR.</span> ${esc(LLM.describeError(err))} <span class="src">Check <a href="settings.html" style="color:var(--stamp)">SETTINGS</a></span>`);
+    return;
+  }
+  if (node.hidden) { node.hidden = false; think.remove(); }
+  if (!answer.trim()) renderStream(node, 'The model returned no answer.');
+  const mode = document.createElement('span');
+  mode.className = 'modeline';
+  mode.textContent = `via ${cfg.model} | grounded in this record`;
+  node.appendChild(mode);
+  attachRating(node, { record_id: ACTIVE ? ACTIVE.id : null, source: 'record', model: cfg.model, question: q, answer });
+}
+async function respond(q) {
+  if (LLM.isConfigured()) return respondLLM(q);
+  return respondLocal(q);
+}
+function buildChips() {
+  const box = document.getElementById('chips');
+  const qs = [];
+  myClaims.slice(0, 3).forEach((c) => qs.push(`What does this say about ${c.subject}?`));
+  qs.push('Summarize this record.');
+  if (!myClaims.length) {
+    qs.length = 0;
+    qs.push('Summarize this record.', 'What evidence is on file?');
+  }
+  box.innerHTML = qs.map((q) => `<button>${esc(q)}</button>`).join('');
+}
+document.getElementById('chips').addEventListener('click', (e) => {
+  if (e.target.tagName !== 'BUTTON') return;
+  showPane('ask');
+  addMsg('you', esc(e.target.textContent));
+  respond(e.target.textContent);
+});
+document.getElementById('askForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const inp = document.getElementById('askInput');
+  const q = inp.value.trim();
+  if (!q) return;
+  showPane('ask');
+  addMsg('you', esc(q));
+  inp.value = '';
+  respond(q);
+});
+chat.addEventListener('click', (e) => {
+  const cref = e.target.closest('.cref');
+  if (!cref) return;
+  showPane('prov');
+  const row = document.getElementById(evId(cref.dataset.claim, cref.dataset.doc));
+  if (row) {
+    row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    row.classList.add('flash');
+    setTimeout(() => row.classList.remove('flash'), 1500);
+  }
+});
+
+const transList = document.getElementById('transList');
+const transEmpty = document.getElementById('transEmpty');
+async function translateText(text, targetLang) {
+  const langNames = { zh:'Chinese', en:'English', ja:'Japanese', de:'German', fr:'French', es:'Spanish', ko:'Korean' };
+  const langName = langNames[targetLang] || targetLang;
+  if (!LLM.isConfigured()) {
+    toast('Connect a model first, open Settings.');
+    return null;
+  }
+  const cfg = LLM.getConfig();
+  const url = LLM.completionsURL(cfg.baseUrl);
+  const headers = { 'Content-Type': 'application/json' };
+  if (cfg.apiKey && !cfg.noKey) headers.Authorization = 'Bearer ' + cfg.apiKey;
+  const payload = {
+    model: cfg.model,
+    messages: [
+      { role: 'system', content: 'You are a precise academic translator. Translate the given text to ' + langName + '. Output only the translation, no explanation.' },
+      { role: 'user', content: text }
+    ],
+    stream: false,
+    temperature: 0.1,
+    max_tokens: 2048
+  };
+  const res = await fetch(url, { method: 'POST', headers, body: JSON.stringify(payload) });
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  const data = await res.json();
+  const ch = data.choices && data.choices[0];
+  return (ch && ((ch.message && ch.message.content) || ch.text)) || '';
+}
+function addTransCard(original, translated, lang) {
+  transEmpty.style.display = 'none';
+  const d = document.createElement('div');
+  d.className = 'trans-card';
+  d.innerHTML = `<div class="trans-src">${esc(original.length > 220 ? original.slice(0, 220) + '...' : original)}</div>
+    <div class="trans-out">${esc(translated)}</div>
+    <div class="trans-meta">${esc(lang.toUpperCase())}</div>`;
+  transList.prepend(d);
+}
+async function doTranslate(text) {
+  const clean = String(text || '').trim();
+  if (!clean) return;
+  const lang = document.getElementById('transLang').value;
+  showPane('trans');
+  const loading = document.createElement('div');
+  loading.className = 'trans-card';
+  loading.textContent = 'Translating...';
+  transList.prepend(loading);
+  transEmpty.style.display = 'none';
+  try {
+    const result = await translateText(clean, lang);
+    loading.remove();
+    if (result) {
+      addTransCard(clean, result, lang);
+      toast('Translation complete.');
+    }
+  } catch (err) {
+    loading.remove();
+    toast('Translation failed: ' + (err.message || ''));
+  }
+}
+
+function getSelectedText() {
+  const sel = getSelection();
+  const txt = sel ? sel.toString().trim() : '';
+  return txt.length > 1 && txt.length < 3000 ? txt : '';
+}
+function selectionInsidePdf(sel) {
+  if (!sel || !sel.anchorNode) return false;
+  const el = sel.anchorNode.nodeType === 3 ? sel.anchorNode.parentElement : sel.anchorNode;
+  return !!(el && el.closest('#pdfStack'));
+}
+const selbar = document.getElementById('selbar');
+const btnExpl = document.getElementById('explain');
+const btnTrans = document.getElementById('transsel');
+document.addEventListener('mouseup', () => {
+  setTimeout(() => {
+    const sel = getSelection();
+    const txt = getSelectedText();
+    if (txt && sel.rangeCount && selectionInsidePdf(sel)) {
+      SELECTED_TEXT = txt;
+      const r = sel.getRangeAt(0).getBoundingClientRect();
+      selbar.style.display = 'flex';
+      selbar.style.left = Math.max(8, Math.min(r.left + r.width / 2 - 100, innerWidth - 230)) + 'px';
+      selbar.style.top = Math.max(4, r.top - 46) + 'px';
+    } else {
+      selbar.style.display = 'none';
+    }
+  }, 10);
+});
+addEventListener('mousedown', (e) => {
+  if (!e.target.closest('#selbar')) selbar.style.display = 'none';
+});
+btnExpl.addEventListener('click', () => {
+  selbar.style.display = 'none';
+  showPane('ask');
+  const short = SELECTED_TEXT.length > 110 ? SELECTED_TEXT.slice(0, 110) + '...' : SELECTED_TEXT;
+  addMsg('you', 'Explain: "' + esc(short) + '"');
+  respond('Explain this passage: ' + SELECTED_TEXT);
+});
+btnTrans.addEventListener('click', () => {
+  selbar.style.display = 'none';
+  doTranslate(SELECTED_TEXT);
+});
+
+function updateNotice() {
+  const askNotice = document.getElementById('askNotice');
+  if (!askNotice) return;
+  const model = (LLM.getConfig().model || 'your model');
+  if (LLM.isConfigured()) {
+    askNotice.className = 'ask-notice live';
+    askNotice.innerHTML = `Connected to <b>${esc(model)}</b>. Answers use the PDF text, record summary, and linked claims. <a href="settings.html">settings</a>`;
+  } else {
+    askNotice.className = 'ask-notice';
+    askNotice.innerHTML = `Using the built-in claim matcher. Connect DeepSeek or Qwen on the <a href="settings.html">settings page</a> for passage-level answers and translation.`;
+  }
+}
+updateNotice();
+hydrateRecordFromApi();
+if (location.hash === '#ask') showPane('ask');
+})();
+</script>
+<script type="module">
+  import { requireLogin, logout } from "./auth-guard.js";
+  await requireLogin();
+
+  window.logout = logout;
+</script>
+</body>
+</html>

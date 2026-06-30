@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Assistant settings — litkb</title>
+<meta name="description" content="Connect your own model (DeepSeek / Qwen / any OpenAI-compatible endpoint) so the reading-room assistant answers from the article you're reading.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..700&family=Newsreader:ital,opsz,wght@0,6..72,300..600;1,6..72,300..600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/styles.css?v=final-20260615">
+<style>
+  /* page-scoped layout; everything else reuses the shared stylesheet tokens/classes */
+  .settings{max-width:760px;margin:0 auto;padding:clamp(22px,4vw,40px) clamp(18px,4vw,48px) 80px}
+  .settings h1{font-family:var(--display);font-weight:600;font-size:clamp(1.7rem,4vw,2.3rem);letter-spacing:-.01em;margin:.2em 0 .15em}
+  .settings .lead{font-family:var(--body);color:var(--ink-soft);max-width:62ch;line-height:1.55;margin-bottom:26px}
+  .panel{border:1.5px solid var(--ink);background:var(--card);box-shadow:5px 5px 0 var(--ink);padding:22px 22px 24px;margin-bottom:22px}
+  .panel > .label{font-family:var(--mono);font-size:.62rem;letter-spacing:.14em;color:var(--ink-soft);display:block;margin-bottom:14px}
+  .frow{margin-bottom:16px}
+  .frow label.lab{display:block;font-family:var(--mono);font-size:.66rem;letter-spacing:.08em;color:var(--ink);margin-bottom:6px}
+  .frow .help{font-family:var(--body);font-size:.82rem;color:var(--ink-soft);margin-top:5px;line-height:1.45}
+  .keyrow{display:flex;gap:0}
+  .keyrow input{border-right:none}
+  .keyrow button{font-family:var(--mono);font-size:.6rem;letter-spacing:.06em;border:1.5px solid var(--ink);background:var(--manila-deep);color:var(--ink);padding:0 12px;white-space:nowrap}
+  .twocol{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:560px){.twocol{grid-template-columns:1fr}}
+  details.adv{border-top:1px solid var(--rule);margin-top:6px;padding-top:12px}
+  details.adv summary{font-family:var(--mono);font-size:.64rem;letter-spacing:.08em;color:var(--ink-soft);cursor:pointer;list-style:none}
+  details.adv summary::-webkit-details-marker{display:none}
+  details.adv summary::before{content:"▸ ";color:var(--stamp)}
+  details.adv[open] summary::before{content:"▾ "}
+  .actions{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:8px}
+  .status{font-family:var(--mono);font-size:.72rem;line-height:1.5;padding:10px 12px;border:1.5px dashed var(--rule);margin-top:14px;display:none}
+  .status.show{display:block}
+  .status.ok{border-style:solid;border-color:var(--ok);color:var(--ok)}
+  .status.err{border-style:solid;border-color:var(--due-red);color:var(--due-red)}
+  .status.run{color:var(--ink-soft)}
+  .note-priv{font-family:var(--body);font-size:.82rem;color:var(--ink-soft);line-height:1.5;border-left:3px solid var(--stamp);padding:4px 0 4px 12px;margin-top:4px}
+  .mini{font-family:var(--mono);font-size:.6rem;letter-spacing:.06em;color:var(--ink-soft)}
+
+  /* ---- danger zone (destructive: wipe library content) ---- */
+  .panel.danger{border-color:var(--due-red);box-shadow:5px 5px 0 var(--due-red)}
+  .panel.danger > .label{color:var(--due-red)}
+  .danger .warn{font-family:var(--body);font-size:.86rem;color:var(--ink);line-height:1.55;margin-bottom:14px}
+  .danger .warn b{color:var(--due-red)}
+  .danger ul.keeps{margin:8px 0 16px;padding-left:18px;font-family:var(--body);font-size:.82rem;color:var(--ink-soft);line-height:1.5}
+  .danger ul.keeps li{margin:3px 0}
+  .btn.danger-btn{border:1.5px solid var(--due-red);color:var(--due-red);background:transparent;font-weight:600}
+  .btn.danger-btn:hover{background:var(--due-red);color:var(--card)}
+  .btn.danger-btn:disabled{opacity:.45;cursor:not-allowed}
+  .danger-confirm{margin-top:16px;border-top:1px dashed var(--due-red);padding-top:14px;display:none}
+  .danger-confirm.show{display:block}
+  .danger-confirm label{display:block;font-family:var(--mono);font-size:.64rem;letter-spacing:.06em;color:var(--ink);margin-bottom:8px}
+  .danger-confirm label code{background:var(--manila-deep);border:1px solid var(--due-red);color:var(--due-red);padding:2px 8px;font-weight:600;letter-spacing:.04em}
+  .danger-confirm input{width:100%;background:var(--card);border:1.5px solid var(--due-red);color:var(--ink);font:inherit;font-size:.95rem;padding:10px 12px;letter-spacing:.04em}
+  .danger-confirm input:focus{outline:2px solid var(--due-red);outline-offset:2px}
+  .danger-status{font-family:var(--mono);font-size:.72rem;line-height:1.55;padding:10px 12px;border:1.5px dashed var(--rule);margin-top:14px;display:none;white-space:pre-wrap}
+  .danger-status.show{display:block}
+  .danger-status.ok{border-style:solid;border-color:var(--ok);color:var(--ok)}
+  .danger-status.err{border-style:solid;border-color:var(--due-red);color:var(--due-red)}
+  .danger-status.run{color:var(--ink-soft)}
+</style>
+</head>
+<body>
+
+<nav class="bar">
+  <a class="logo" href="index.html"><b id="brand">litkb</b><span id="tagline">DOMAIN-NEUTRAL EVIDENCE ATLAS</span></a>
+  <div class="navlinks">
+    <a href="index.html">BROWSE</a>
+    <a href="search.html">SEARCH</a>
+    <a href="ingest.html">INGEST</a>
+    <a href="review.html">REVIEW</a>
+    <a href="relations.html">RELATIONS</a>
+    <a href="paper.html?id=1&v=final-20260615">RECORD</a>
+    <a href="reader.html?id=1&v=final-20260615">READING ROOM</a>
+    <a href="settings.html" aria-current="page">SETTINGS</a>
+  </div>
+  <button class="lamp-toggle" title="Toggle after-hours light (L)">◐ LIGHT</button>
+  <button class="auth-logout" onclick="logout()">退出登录</button>
+</nav>
+
+<div class="databanner">
+  <b>◆ STORED IN THIS BROWSER ONLY</b>
+  <span>Your API key lives in this browser's <span class="mono">localStorage</span> and is sent only to the provider you choose — never to litkb. For a public deployment, prefer the <span class="mono">proxy</span> option below.</span>
+</div>
+
+<main class="settings">
+  <h1>Assistant settings</h1>
+  <p class="lead">
+    给阅览室的 <b>ASK</b> 接上你自己的模型(DeepSeek / Qwen / 任意 OpenAI 兼容接口)。
+    接好之后,问答不再是关键词匹配,而是<b>读着当前这篇文章作答</b>——文章里没有的内容,助手会直说"证据未覆盖"。
+  </p>
+
+  <form id="cfgForm" class="panel" autocomplete="off">
+    <span class="label">MODEL PROVIDER</span>
+
+    <div class="frow">
+      <label class="lab" for="provider">PROVIDER</label>
+      <select id="provider"></select>
+      <div class="help" id="providerHelp"></div>
+    </div>
+
+    <div class="frow">
+      <label class="lab" for="baseUrl">BASE URL <span class="mini">(OpenAI-compatible root)</span></label>
+      <input type="text" id="baseUrl" placeholder="https://api.deepseek.com" spellcheck="false">
+      <div class="help">我们会在这个地址后面拼上 <span class="mono">/chat/completions</span>。用代理时填你自己的地址。</div>
+    </div>
+
+    <div class="frow" id="keyField">
+      <label class="lab" for="apiKey">API KEY</label>
+      <div class="keyrow">
+        <input type="password" id="apiKey" placeholder="sk-…" spellcheck="false">
+        <button type="button" id="toggleKey" aria-label="Show or hide key">SHOW</button>
+      </div>
+      <div class="help" id="keyHelp">从厂商控制台获取。仅保存在本浏览器。</div>
+    </div>
+
+    <div class="frow">
+      <label class="lab" for="model">MODEL</label>
+      <input type="text" id="model" placeholder="deepseek-chat" spellcheck="false">
+      <div class="help">如 <span class="mono">deepseek-chat</span> / <span class="mono">deepseek-reasoner</span> / <span class="mono">qwen-plus</span> / <span class="mono">qwen-max</span>。以厂商文档为准。</div>
+    </div>
+
+    <details class="adv">
+      <summary>ADVANCED</summary>
+      <div class="frow" style="margin-top:14px">
+        <label class="lab" for="grounding">GROUNDING</label>
+        <select id="grounding">
+          <option value="strict">Strict — 只答文章里有的(litkb 风格)</option>
+          <option value="loose">Balanced — 可补充背景但会标注</option>
+        </select>
+      </div>
+      <div class="twocol">
+        <div class="frow">
+          <label class="lab" for="temperature">TEMPERATURE</label>
+          <input type="number" id="temperature" min="0" max="2" step="0.1" value="0.2">
+        </div>
+        <div class="frow">
+          <label class="lab" for="maxTokens">MAX TOKENS</label>
+          <input type="number" id="maxTokens" min="64" max="8192" step="64" value="1024">
+        </div>
+      </div>
+    </details>
+
+    <div class="actions">
+      <button type="button" class="btn" id="testBtn">TEST CONNECTION</button>
+      <button type="submit" class="btn" id="saveBtn">SAVE SETTINGS</button>
+      <button type="button" class="btn quiet" id="clearBtn">CLEAR</button>
+      <a class="btn quiet" href="reader.html?id=1&v=final-20260615">OPEN READING ROOM -></a>
+    </div>
+
+    <div class="status" id="status" role="status" aria-live="polite"></div>
+
+    <p class="note-priv" style="margin-top:18px">
+      <b>关于安全:</b>把密钥放在前端,任何能打开你站点的人都能从请求里看到它——适合<b>本地 / 私人</b>使用。
+      要公开部署又不暴露密钥,请用 <span class="mono">deploy/cloudflare-worker-proxy.js</span>:
+      把密钥放进代理(平台 secret),Provider 选 <b>My proxy</b>,浏览器侧就不带密钥了。这也能顺手解决 CORS。
+    </p>
+  </form>
+
+  <div class="panel">
+    <span class="label">HUMAN RATINGS · 人工评价记录</span>
+    <p class="help" style="margin-bottom:14px">
+      在阅览室里,模型每条回答下方都有 <b>▲ YES / ▼ NO</b> 和备注框。这些评价存在本浏览器里,可在此导出成 JSONL
+      (字段:时间、记录、问题、回答、评分、备注、模型),用来回灌做评测。
+    </p>
+    <div class="actions">
+      <button type="button" class="btn" id="exportEval">EXPORT RATINGS (.jsonl)</button>
+      <button type="button" class="btn quiet" id="clearEval">CLEAR RATINGS</button>
+      <span class="mini" id="evalCount"></span>
+    </div>
+  </div>
+
+  <div class="panel danger">
+    <span class="label">DANGER ZONE · 清空文献库</span>
+    <p class="warn">
+      <b>一键删除文献库中的全部内容。</b>这会清空所有已入库 / 待审 / 已拒的文档、切片、抽取、声明、
+      证据链、实体、审核与反馈记录,以及上传 PDF、原始 PDF、853 处理后文件、处理日志与前端展示快照。<b>此操作不可撤销。</b>
+    </p>
+    <ul class="keeps">
+      <li>✓ <b>保留</b>数据库的<b>表结构</b>(schema):只删行,不 DROP TABLE、不改字段。</li>
+      <li>✓ 保留你在上面配置的<b>模型设置</b>(Base URL / Key / Model,存于本浏览器)。</li>
+      <li>✕ 删除:文档 / 切片 / 抽取 / 声明 / 证据链 / 实体 / 审核记录 / 反馈,以及 uploads/、853-runs/、library/originals/、store/ 和 data_patch/ 下的运行产物。</li>
+    </ul>
+    <div class="actions">
+      <button type="button" class="btn danger-btn" id="wipeBtn">删除文献库、PDF 和处理记录…</button>
+    </div>
+
+    <div class="danger-confirm" id="wipeConfirm">
+      <label>确认删除请在下方<b>精确</b>输入:<code id="wipePhraseHint">DELETE ALL CONTENT</code></label>
+      <input type="text" id="wipePhrase" placeholder="在此键入上面的确认语句" spellcheck="false" autocomplete="off">
+      <div class="actions" style="margin-top:12px">
+        <button type="button" class="btn danger-btn" id="wipeConfirmBtn" disabled>确认永久删除</button>
+        <button type="button" class="btn quiet" id="wipeCancelBtn">取消</button>
+      </div>
+    </div>
+
+    <div class="danger-status" id="wipeStatus" role="status" aria-live="polite"></div>
+  </div>
+</main>
+
+<script src="assets/app.js?v=final-20260615"></script>
+<script src="assets/llm.js"></script>
+<script>
+  brand.textContent = SITE.name; tagline.textContent = SITE.tagline;
+
+  var P = LLM.PRESETS;
+  var providerSel = document.getElementById('provider');
+  Object.keys(P).forEach(function (k) {
+    var o = document.createElement('option'); o.value = k; o.textContent = P[k].label; providerSel.appendChild(o);
+  });
+
+  var els = {
+    baseUrl: document.getElementById('baseUrl'),
+    apiKey: document.getElementById('apiKey'),
+    model: document.getElementById('model'),
+    grounding: document.getElementById('grounding'),
+    temperature: document.getElementById('temperature'),
+    maxTokens: document.getElementById('maxTokens'),
+    keyField: document.getElementById('keyField'),
+    keyHelp: document.getElementById('keyHelp'),
+    providerHelp: document.getElementById('providerHelp'),
+    status: document.getElementById('status')
+  };
+
+  var PROVIDER_HELP = {
+    deepseek: '直连 DeepSeek。若线上调用报网络/CORS 错误,改用 My proxy。',
+    qwen: '阿里云百炼 DashScope 的 OpenAI 兼容模式。Base URL 已为你填好。',
+    custom: '任意 OpenAI 兼容服务:自填 Base URL 与 Model。',
+    proxy: '浏览器不带密钥,调用你自己的代理;密钥放在代理端(最适合公开部署)。'
+  };
+
+  function applyProviderDefaults(k, opts) {
+    opts = opts || {};
+    var preset = P[k] || P.custom;
+    // fill base/model from preset (custom/proxy may be blank → user fills)
+    if (opts.force || !els.baseUrl.value) els.baseUrl.value = preset.baseUrl;
+    if (opts.force || !els.model.value) els.model.value = preset.model;
+    els.providerHelp.textContent = PROVIDER_HELP[k] || '';
+    // toggle key field for proxy (no key) mode
+    els.keyField.style.display = preset.noKey ? 'none' : '';
+  }
+
+  function load() {
+    var c = LLM.getConfig();
+    providerSel.value = c.provider || 'deepseek';
+    els.baseUrl.value = c.baseUrl || '';
+    els.apiKey.value = c.apiKey || '';
+    els.model.value = c.model || '';
+    els.grounding.value = c.grounding || 'strict';
+    els.temperature.value = (c.temperature != null ? c.temperature : 0.2);
+    els.maxTokens.value = (c.maxTokens != null ? c.maxTokens : 1024);
+    applyProviderDefaults(providerSel.value, { force: false });
+    refreshEvalCount();
+  }
+
+  function readForm() {
+    var k = providerSel.value;
+    var preset = P[k] || P.custom;
+    return {
+      provider: k,
+      baseUrl: els.baseUrl.value.trim(),
+      apiKey: els.apiKey.value,
+      model: els.model.value.trim(),
+      grounding: els.grounding.value,
+      temperature: parseFloat(els.temperature.value),
+      maxTokens: parseInt(els.maxTokens.value, 10),
+      noKey: !!preset.noKey
+    };
+  }
+
+  providerSel.addEventListener('change', function () { applyProviderDefaults(providerSel.value, { force: true }); });
+
+  document.getElementById('toggleKey').addEventListener('click', function () {
+    var on = els.apiKey.type === 'password';
+    els.apiKey.type = on ? 'text' : 'password';
+    this.textContent = on ? 'HIDE' : 'SHOW';
+  });
+
+  function setStatus(kind, html) {
+    els.status.className = 'status show ' + kind;
+    els.status.innerHTML = html;
+  }
+
+  document.getElementById('testBtn').addEventListener('click', async function () {
+    var cfg = readForm();
+    if (!cfg.baseUrl || !cfg.model) { setStatus('err', '请先填 Base URL 与 Model。'); return; }
+    if (!cfg.apiKey && !cfg.noKey) { setStatus('err', '请先填 API Key(或改用 My proxy)。'); return; }
+    setStatus('run', '正在测试连接…');
+    this.disabled = true;
+    try {
+      var r = await LLM.test(cfg);
+      setStatus('ok', '✓ 连接成功。模型回了:“' + (r.content || '').slice(0, 40) + '” · ' + (r.model || cfg.model));
+    } catch (err) {
+      setStatus('err', '✕ ' + LLM.describeError(err));
+    } finally { this.disabled = false; }
+  });
+
+  document.getElementById('cfgForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var cfg = readForm();
+    if (!cfg.baseUrl || !cfg.model) { setStatus('err', '请先填 Base URL 与 Model。'); return; }
+    LLM.setConfig(cfg);
+    setStatus('ok', '✓ 已保存。回到阅览室,ASK 就会用你的模型作答。');
+    toast('Settings saved · 已保存设置');
+  });
+
+  document.getElementById('clearBtn').addEventListener('click', function () {
+    LLM.clearConfig();
+    load();
+    setStatus('run', '已清除。ASK 会退回到内置的关键词匹配模式。');
+    toast('Cleared · 已清除');
+  });
+
+  /* ---- ratings export ---- */
+  function refreshEvalCount() {
+    var n = EvalLog.all().length;
+    document.getElementById('evalCount').textContent = n ? (n + ' rating' + (n > 1 ? 's' : '') + ' on file') : 'no ratings yet';
+  }
+  document.getElementById('exportEval').addEventListener('click', function () {
+    var data = EvalLog.exportJSONL();
+    if (!data) { toast('No ratings to export yet.'); return; }
+    var blob = new Blob([data], { type: 'application/x-ndjson' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'litkb-ratings-' + new Date().toISOString().slice(0, 10) + '.jsonl';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+  });
+  document.getElementById('clearEval').addEventListener('click', function () {
+    EvalLog.clear(); refreshEvalCount(); toast('Ratings cleared.');
+  });
+
+  /* ---- danger zone: wipe library content (keeps table structure) ---- */
+  (function () {
+    var WIPE_PHRASE = 'DELETE ALL CONTENT';   // 必须与后端 RESET_CONFIRM_PHRASE 完全一致
+    var wipeBtn = document.getElementById('wipeBtn');
+    var confirmBox = document.getElementById('wipeConfirm');
+    var phraseInput = document.getElementById('wipePhrase');
+    var confirmBtn = document.getElementById('wipeConfirmBtn');
+    var cancelBtn = document.getElementById('wipeCancelBtn');
+    var statusEl = document.getElementById('wipeStatus');
+    document.getElementById('wipePhraseHint').textContent = WIPE_PHRASE;
+
+    function setWipeStatus(kind, text) {
+      statusEl.className = 'danger-status show ' + kind;
+      statusEl.textContent = text;
+    }
+    function resetConfirmUI() {
+      confirmBox.classList.remove('show');
+      phraseInput.value = '';
+      confirmBtn.disabled = true;
+    }
+
+    wipeBtn.addEventListener('click', function () {
+      confirmBox.classList.add('show');
+      statusEl.className = 'danger-status';
+      phraseInput.focus();
+    });
+    cancelBtn.addEventListener('click', resetConfirmUI);
+    phraseInput.addEventListener('input', function () {
+      confirmBtn.disabled = (phraseInput.value.trim() !== WIPE_PHRASE);
+    });
+    phraseInput.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && !confirmBtn.disabled) { e.preventDefault(); confirmBtn.click(); }
+    });
+
+    confirmBtn.addEventListener('click', async function () {
+      if (phraseInput.value.trim() !== WIPE_PHRASE) return;
+      confirmBtn.disabled = true; cancelBtn.disabled = true; wipeBtn.disabled = true;
+      setWipeStatus('run', '正在清空文献库内容…请勿关闭页面。');
+      try {
+        var apiFetch = window.authFetch || window.fetch.bind(window);
+        var r = await apiFetch('/api/library/reset', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ confirm: WIPE_PHRASE })
+        });
+        var data = null;
+        try { data = await r.json(); } catch (_) {}
+        if (!r.ok) {
+          throw new Error((data && (data.detail || data.error)) || ('HTTP ' + r.status));
+        }
+        var rows = (data && data.total_rows_deleted != null) ? data.total_rows_deleted : '?';
+        var cleared = (data && Array.isArray(data.cleared)) ? data.cleared.join(', ') : '';
+        var warns = (data && Array.isArray(data.warnings) && data.warnings.length)
+          ? ('\n注意:\n- ' + data.warnings.join('\n- ')) : '';
+        setWipeStatus('ok',
+          '✓ 已清空。删除数据库行数:' + rows + '。\n已重置:' + (cleared || '(无)') + warns +
+          '\n\n表结构已保留。建议刷新 BROWSE / RELATIONS 查看(现应为空)。');
+        toast('Library content deleted · 文献库内容已清空');
+        resetConfirmUI();
+      } catch (err) {
+        var msg = (window.LLM && LLM.describeError) ? LLM.describeError(err) : (err && err.message || '请求失败');
+        setWipeStatus('err', '✕ 删除失败:' + msg);
+      } finally {
+        cancelBtn.disabled = false; wipeBtn.disabled = false;
+      }
+    });
+  })();
+
+  load();
+</script>
+<script type="module">
+  import { requireLogin, logout } from "./auth-guard.js";
+  await requireLogin();
+
+  window.logout = logout;
+</script>
+</body>
+</html>

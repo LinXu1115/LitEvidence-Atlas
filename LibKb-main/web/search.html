@@ -1,0 +1,373 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Search | litkb</title>
+<meta name="description" content="Search across records and aggregated claims in the local snapshot.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..700&family=Newsreader:ital,opsz,wght@0,6..72,300..600;1,6..72,300..600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/styles.css?v=final-20260615">
+</head>
+<body>
+
+<nav class="bar">
+  <a class="logo" href="index.html"><b id="brand">litkb</b><span id="tagline">DOMAIN-NEUTRAL EVIDENCE ATLAS</span></a>
+  <div class="navlinks">
+    <a href="index.html">BROWSE</a>
+    <a href="search.html" aria-current="page">SEARCH</a>
+    <a href="ingest.html">INGEST</a>
+    <a href="review.html">REVIEW</a>
+    <a href="relations.html">RELATIONS</a>
+    <a href="paper.html?id=1&v=final-20260615">RECORD</a>
+    <a href="reader.html?id=1&v=final-20260615">READING ROOM</a>
+    <a href="settings.html">SETTINGS</a>
+  </div>
+  <button class="lamp-toggle" title="Toggle after-hours light (L)">LIGHT</button>
+  <button class="auth-logout" onclick="logout()">退出登录</button>
+</nav>
+
+<div class="shell">
+  <p class="label">SHELF B | THE REFERENCE DESK</p>
+  <h1 class="reveal in">Search the collection</h1>
+  <p class="intro">
+    Search now runs against the actual local snapshot. Results appear immediately and update as you edit the query.
+  </p>
+
+  <div class="mode-switch" role="tablist" aria-label="Search target">
+    <button role="tab" aria-selected="true" data-mode="records">SEARCH RECORDS</button>
+    <button role="tab" aria-selected="false" data-mode="claims">SEARCH CLAIMS</button>
+  </div>
+
+  <div class="builder panel" style="margin-top:18px">
+    <span class="label">QUERY CLAUSES</span>
+    <div id="rows"></div>
+    <button class="btn quiet addrow" id="addRow">+ ADD CLAUSE</button>
+    <hr class="rule">
+    <div class="twocol">
+      <div data-for="records">
+        <span class="label">PUBLICATION YEAR</span>
+        <div style="display:flex;gap:10px;align-items:center">
+          <input type="number" id="yFrom" min="1900" max="2100" aria-label="From year">
+          <span class="mono" style="font-size:.7rem">TO</span>
+          <input type="number" id="yTo" min="1900" max="2100" aria-label="To year">
+        </div>
+      </div>
+      <div data-for="records">
+        <span class="label">LIMIT TO</span>
+        <label class="check"><input type="checkbox" id="cOA"> Open access</label>
+        <label class="check"><input type="checkbox" id="cData"> Includes dataset</label>
+      </div>
+      <div data-for="claims" hidden>
+        <span class="label">MIN. AGGREGATE TIER</span>
+        <select id="cTier" aria-label="Minimum aggregate tier">
+          <option value="0">Any tier</option>
+          <option value="3">Top tier only</option>
+          <option value="2">Tier 2 and up</option>
+          <option value="1">Tier 3 and up</option>
+        </select>
+      </div>
+      <div data-for="claims" hidden>
+        <span class="label">DISPUTES</span>
+        <label class="check"><input type="checkbox" id="cHideConf"> Hide contested claims</label>
+        <label class="check"><input type="checkbox" id="cOnlyConf"> Only contested claims</label>
+      </div>
+    </div>
+  </div>
+
+  <div class="querybox" aria-live="polite">
+    <span class="label">ASSEMBLED QUERY</span><br>
+    <span id="qstring"></span>
+  </div>
+
+  <div class="actions">
+    <button class="btn primary" id="runBtn">RUN SEARCH</button>
+    <button class="btn" id="saveBtn">SAVE QUERY</button>
+    <button class="btn quiet" id="clearBtn">CLEAR</button>
+  </div>
+
+  <div style="margin-top:26px">
+    <span class="label">SAVED SEARCHES</span>
+    <div class="saved" id="savedList"></div>
+  </div>
+
+  <div id="results">
+    <p class="rcount"><b id="rN">0</b> <span id="rUnit">RECORDS</span> RETRIEVED</p>
+    <div id="hits"></div>
+  </div>
+</div>
+
+<footer class="foot">
+  <span id="foot-left">2026 | the litkb reading room</span>
+  <span id="foot-right">BOOLEAN SEARCH OVER THE LOCAL SNAPSHOT</span>
+</footer>
+
+<script src="assets/app.js?v=final-20260615"></script>
+<script src="data/papers.js?v=final-20260615"></script>
+<script src="data/claims.js?v=final-20260615"></script>
+<script>
+ (async function boot() {
+const auth = await import('./auth-guard.js');
+window.logout = auth.logout;
+await auth.requireLogin();
+await DATA.load();
+brand.textContent = SITE.name;
+tagline.textContent = SITE.tagline;
+document.getElementById('foot-left').textContent = `2026 | the ${SITE.name} reading room`;
+
+const FIELDSETS = {
+  records: ['Any field', 'Title', 'Author', 'Abstract', 'Keywords', 'Venue', 'Axis', 'Approach'],
+  claims: ['Any field', 'Statement', 'Subject', 'Outcome', 'Axis'],
+};
+const OPS = ['contains', 'is exactly', 'starts with', 'does not contain'];
+const OPMAP = { 'contains': '~', 'is exactly': '=', 'starts with': '^', 'does not contain': '!~' };
+const PLACEHOLDER = { records: 'e.g. stiffness', claims: 'e.g. fission' };
+
+let MODE = 'records';
+let rowId = 0;
+let searchTimer = null;
+const rowsEl = document.getElementById('rows');
+
+const YEARS = DATA.papers()
+  .map((p) => Number(p.year))
+  .filter((y) => Number.isFinite(y));
+const YEAR_MIN = YEARS.length ? Math.min(...YEARS) : 2000;
+const YEAR_MAX = YEARS.length ? Math.max(...YEARS) : new Date().getFullYear();
+$('#yFrom').value = YEAR_MIN;
+$('#yTo').value = YEAR_MAX;
+
+function scheduleSearch() {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(runSearch, 120);
+}
+
+function recField(p, field) {
+  switch (field) {
+    case 'Title': return p.title;
+    case 'Author': return (p.authors || []).join(' ');
+    case 'Abstract': return p.abstract || '';
+    case 'Keywords': return (p.keywords || []).join(' ');
+    case 'Venue': return p.venue || '';
+    case 'Axis': return p.axis || '';
+    case 'Approach': return p.method || '';
+    default: return [p.title, (p.authors || []).join(' '), p.abstract, (p.keywords || []).join(' '), p.venue, p.axis, p.method].join(' ');
+  }
+}
+
+function claimField(c, field) {
+  switch (field) {
+    case 'Statement': return c.statement;
+    case 'Subject': return c.subject;
+    case 'Outcome': return c.outcome;
+    case 'Axis': return c.axis;
+    default: return [c.statement, c.subject, c.outcome, c.axis].join(' ');
+  }
+}
+
+function testClause(text, op, val) {
+  text = String(text || '').toLowerCase();
+  val = String(val || '').toLowerCase();
+  switch (op) {
+    case 'is exactly': return text.trim() === val;
+    case 'starts with': return text.trim().startsWith(val);
+    case 'does not contain': return !text.includes(val);
+    default: return text.includes(val);
+  }
+}
+
+function addRow(field, op = 'contains', val = '') {
+  const fields = FIELDSETS[MODE];
+  const chosenField = field || fields[0];
+  const div = document.createElement('div');
+  div.className = 'qrow';
+  div.dataset.id = String(++rowId);
+  div.innerHTML =
+    `<select class="r-field" aria-label="Field">${fields.map((f) => `<option ${f === chosenField ? 'selected' : ''}>${f}</option>`).join('')}</select>
+     <select class="r-op" aria-label="Operator">${OPS.map((o) => `<option ${o === op ? 'selected' : ''}>${o}</option>`).join('')}</select>
+     <input class="r-val" type="text" placeholder="${PLACEHOLDER[MODE]}" value="${esc(val)}" aria-label="Search term">
+     <button class="rm" aria-label="Remove clause" title="Remove clause">x</button>`;
+  div.querySelector('.rm').addEventListener('click', () => {
+    if (rowsEl.children.length === 1) {
+      toast('Keep at least one clause so the desk knows what to search.');
+      return;
+    }
+    div.remove();
+    buildQuery();
+    scheduleSearch();
+  });
+  div.querySelectorAll('select,input').forEach((el) => el.addEventListener('input', () => {
+    buildQuery();
+    scheduleSearch();
+  }));
+  div.querySelector('.r-val').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      runSearch();
+    }
+  });
+  rowsEl.appendChild(div);
+  buildQuery();
+}
+
+function clauseParts() {
+  return [...rowsEl.children].map((r) => ({
+    field: r.querySelector('.r-field').value,
+    op: r.querySelector('.r-op').value,
+    val: r.querySelector('.r-val').value.trim(),
+  }));
+}
+
+function buildQuery() {
+  const parts = clauseParts().map((c, i) => {
+    const conn = i === 0 ? '' : `<span class="op"> AND </span>`;
+    const f = c.field.toLowerCase().replace(/ /g, '_');
+    return `${conn}<span class="fld">${f}</span>${OPMAP[c.op]}"${esc(c.val || '*')}"`;
+  });
+  let q = parts.join('');
+  if (MODE === 'records') {
+    q += `<span class="op"> AND </span><span class="fld">year</span>=[${$('#yFrom').value}..${$('#yTo').value}]`;
+    if ($('#cOA').checked) q += `<span class="op"> AND </span><span class="fld">access</span>="open"`;
+    if ($('#cData').checked) q += `<span class="op"> AND </span><span class="fld">dataset</span>=true`;
+  } else {
+    const tv = +$('#cTier').value;
+    if (tv) q += `<span class="op"> AND </span><span class="fld">aggregate_tier_rank</span>=${tv}`;
+    if ($('#cHideConf').checked) q += `<span class="op"> AND </span><span class="fld">conflicted</span>=false`;
+    if ($('#cOnlyConf').checked) q += `<span class="op"> AND </span><span class="fld">conflicted</span>=true`;
+  }
+  $('#qstring').innerHTML = q;
+}
+
+function renderHits(out) {
+  const hits = $('#hits');
+  if (!out.length) {
+    hits.innerHTML = `<div class="gloss-empty" style="margin-top:14px">No ${MODE} match that query in this snapshot.</div>`;
+    return;
+  }
+  if (MODE === 'records') {
+    hits.innerHTML = out.map((p) => {
+      const [g, gl] = ctypeGlyph(p.axis);
+      const nClaims = DATA.claimsFor(p.id).length;
+      return `<div class="hit">
+        <h3><a href="paper.html?id=${p.id}&v=final-20260615">${esc(p.title)}</a></h3>
+        <div class="line2">${esc(p.call)} | ${esc((p.authors || []).join(', '))} | ${esc(p.venue || '')} | ${p.year}</div>
+        <div class="why">${g} ${gl} | ${esc(p.method || '')} | ${p.oa ? 'open access | ' : ''}${nClaims} claims | ${p.cites} citations</div>
+      </div>`;
+    }).join('');
+  } else {
+    hits.innerHTML = out.map((c) => {
+      const [g, gl] = ctypeGlyph(c.axis);
+      const lead = c.evidence && c.evidence[0];
+      const link = lead ? `paper.html?id=${lead.document_id}&v=final-20260615` : 'index.html';
+      return `<div class="hit">
+        <h3><a href="${link}">${esc(c.statement)}</a></h3>
+        <div class="line2">${esc(c.claim_id)} | ${g} ${gl} | ${esc(c.subject)} -> ${esc(c.direction)} -> ${esc(c.outcome)}</div>
+        <div class="why"><span class="tier ${TIER.cls(c.aggregate_tier)}">${TIER.label(c.aggregate_tier)}</span>${c.conflicted ? ' <span class="stamp-contested">CONTESTED</span>' : ''} | ${c.evidence.length} supporting records</div>
+      </div>`;
+    }).join('');
+  }
+}
+
+function runSearch() {
+  const clauses = clauseParts().filter((c) => c.val || c.op === 'does not contain');
+  let out = [];
+  if (MODE === 'records') {
+    out = DATA.papers().filter((p) => {
+      if (!clauses.every((c) => testClause(recField(p, c.field), c.op, c.val))) return false;
+      if (Number(p.year) < +$('#yFrom').value || Number(p.year) > +$('#yTo').value) return false;
+      if ($('#cOA').checked && !p.oa) return false;
+      if ($('#cData').checked && !p.has_data) return false;
+      return true;
+    }).sort((a, b) => Number(b.cites || 0) - Number(a.cites || 0));
+    $('#rUnit').textContent = 'RECORDS';
+  } else {
+    const minRank = +$('#cTier').value;
+    out = DATA.claims().filter((c) => {
+      if (!clauses.every((cl) => testClause(claimField(c, cl.field), cl.op, cl.val))) return false;
+      if (minRank && TIER.rank(c.aggregate_tier) < minRank) return false;
+      if ($('#cHideConf').checked && c.conflicted) return false;
+      if ($('#cOnlyConf').checked && !c.conflicted) return false;
+      return true;
+    }).sort((a, b) => TIER.rank(b.aggregate_tier) - TIER.rank(a.aggregate_tier) || b.evidence.length - a.evidence.length);
+    $('#rUnit').textContent = 'CLAIMS';
+  }
+  $('#rN').textContent = String(out.length);
+  renderHits(out);
+}
+
+function setMode(mode) {
+  MODE = mode;
+  $$('.mode-switch button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.mode === mode)));
+  $$('[data-for]').forEach((el) => { el.hidden = el.dataset.for !== mode; });
+  rowsEl.innerHTML = '';
+  rowId = 0;
+  addRow();
+  renderSaved();
+  runSearch();
+}
+
+const SAVED = {
+  records: [
+    { label: 'stiffness', rows: [['Any field', 'contains', 'stiff']] },
+    { label: 'mechanical axis', rows: [['Axis', 'is exactly', 'mechanical']] },
+    { label: 'recent reviews', rows: [['Title', 'contains', 'review']] },
+  ],
+  claims: [
+    { label: 'fission', rows: [['Outcome', 'contains', 'fission']] },
+    { label: 'contested', rows: [['Statement', 'contains', '']], onlyConf: true },
+    { label: 'entity_b', rows: [['Any field', 'contains', 'entity_b']] },
+  ],
+};
+
+function renderSaved() {
+  $('#savedList').innerHTML = SAVED[MODE].map((s, i) => `<button data-i="${i}">${esc(s.label)}</button>`).join('');
+}
+
+document.getElementById('addRow').addEventListener('click', () => addRow());
+document.getElementById('runBtn').addEventListener('click', runSearch);
+document.getElementById('saveBtn').addEventListener('click', () => toast('Saved to this browser session.'));
+document.getElementById('clearBtn').addEventListener('click', () => {
+  rowsEl.innerHTML = '';
+  rowId = 0;
+  addRow();
+  $('#cOA').checked = false;
+  $('#cData').checked = false;
+  $('#yFrom').value = YEAR_MIN;
+  $('#yTo').value = YEAR_MAX;
+  $('#cTier').value = 0;
+  $('#cHideConf').checked = false;
+  $('#cOnlyConf').checked = false;
+  buildQuery();
+  runSearch();
+});
+document.getElementById('savedList').addEventListener('click', (e) => {
+  if (e.target.tagName !== 'BUTTON') return;
+  const preset = SAVED[MODE][+e.target.dataset.i];
+  rowsEl.innerHTML = '';
+  rowId = 0;
+  preset.rows.forEach(([f, o, v]) => addRow(f, o, v));
+  if (MODE === 'claims') {
+    $('#cOnlyConf').checked = !!preset.onlyConf;
+    $('#cHideConf').checked = false;
+    $('#cTier').value = preset.tier || 0;
+  }
+  buildQuery();
+  runSearch();
+});
+['yFrom', 'yTo', 'cOA', 'cData', 'cTier', 'cHideConf', 'cOnlyConf'].forEach((id) => {
+  document.getElementById(id).addEventListener('input', () => {
+    buildQuery();
+    scheduleSearch();
+  });
+});
+
+setMode('records');
+})();
+</script>
+<script type="module">
+  import { requireLogin, logout } from "./auth-guard.js";
+  await requireLogin();
+
+  window.logout = logout;
+</script>
+</body>
+</html>
+

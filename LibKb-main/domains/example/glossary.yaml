@@ -1,0 +1,38 @@
+version: 1
+terms:
+  - canonical: code review
+    aliases:
+      - 代码评审
+      - code inspection
+      - peer review (code)
+    weight: 1.0
+    category: practice
+  - canonical: defect density
+    aliases:
+      - 缺陷密度
+      - bug density
+    weight: 0.8
+    category: metric
+  - canonical: continuous integration
+    aliases:
+      - 持续集成
+      - CI
+    weight: 0.9
+    category: practice
+  - canonical: test-driven development
+    aliases:
+      - 测试驱动开发
+      - TDD
+    weight: 0.9
+    category: practice
+  - canonical: technical debt
+    aliases:
+      - 技术债
+      - 技术债务
+    weight: 0.7
+    category: concept
+negative_terms:
+  - term: movie review
+    weight: -1.0
+  - term: literature review of medicine
+    weight: -0.8

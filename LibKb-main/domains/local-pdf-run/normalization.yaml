@@ -1,0 +1,13 @@
+version: 2
+rules:
+  - type: case_fold
+  - type: alias_map
+  - type: unit_normalize
+matching:
+  embedding_candidate_threshold: 0.90
+  auto_merge_threshold: 0.98
+  new_entity_policy: auto_create
+entity_fields:
+  claim.v1:
+    - {field: subject, category: concept}
+    - {field: outcome, category: concept}

@@ -1,0 +1,35 @@
+version: 1
+language: [en, zh]
+entities:
+  - id: ENTITY_A
+    name: Primary entity A
+    aliases: [example factor, target entity, core entity A]
+    type: concept
+    description: Replace with a central concept, molecule, method, population, intervention, artifact, or outcome in your field.
+  - id: ENTITY_B
+    name: Primary entity B
+    aliases: [example outcome, measured endpoint, core entity B]
+    type: outcome
+    description: Replace with the main result, endpoint, phenotype, behavior, or dependent variable that evidence should connect to.
+  - id: METHOD_A
+    name: Representative method
+    aliases: [assay, measurement, protocol, method]
+    type: method
+    description: Replace with a common measurement or analysis method used in the chosen field.
+relations:
+  - id: affects
+    label: affects
+    aliases: [changes, increases, decreases, modulates, influences]
+  - id: measures
+    label: measures
+    aliases: [detects, quantifies, assesses, evaluates]
+  - id: associated_with
+    label: associated with
+    aliases: [correlates with, linked to, related to]
+  - id: supports
+    label: supports
+    aliases: [is consistent with, provides evidence for]
+normalization:
+  unknown_entity_policy: keep_with_review
+  alias_case_sensitive: false
+  require_source_span: true

@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>853 Review · litkb reading room</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..700&family=Newsreader:ital,opsz,wght@0,6..72,300..600;1,6..72,300..600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* ===== litkb · the reading room — tokens mirror web/assets/styles.css ===== */
+:root{
+  --manila:#ECE2CB; --manila-deep:#E2D5B8; --ink:#161E33; --ink-soft:#4A5168;
+  --stamp:#4B3FAE; --due-red:#BF2B1F; --rule:#C9BC9C; --card:#F7F0DD; --ok:#2E6B3F;
+  --ember:#B5521C;
+  --display:'Fraunces',serif; --body:'Newsreader',serif; --mono:'IBM Plex Mono',monospace;
+  --ease:cubic-bezier(.22,.9,.3,1);
+}
+body.lamplight{
+  --manila:#14182A; --manila-deep:#0E1222; --ink:#E9E2CE; --ink-soft:#A9A48E;
+  --rule:#2C3350; --card:#1C2238; --stamp:#8C82E8; --ok:#7BC68F; --due-red:#E8685C; --ember:#E08A4E;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{
+  font-family:var(--body); background:var(--manila); color:var(--ink);
+  height:100vh; display:flex; flex-direction:column; overflow:hidden;
+  transition:background .5s var(--ease),color .5s var(--ease);
+}
+/* paper grain — same overlay as the reading-room pages */
+body::before{
+  content:"";position:fixed;inset:0;pointer-events:none;z-index:1000;opacity:.45;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.04 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+::selection{background:var(--stamp);color:var(--card)}
+button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
+a{color:inherit;text-decoration:none}
+h1,h2,h3{font-family:var(--display);font-weight:600;line-height:1.14}
+.mono{font-family:var(--mono)}
+
+/* ---- top brand bar ---- */
+nav.bar{
+  flex:none;display:flex;align-items:center;gap:18px;z-index:800;
+  padding:12px clamp(14px,3vw,28px);border-bottom:2px solid var(--ink);
+  background:color-mix(in srgb,var(--manila) 92%,transparent);
+}
+.logo{display:flex;align-items:baseline;gap:10px;margin-right:auto;text-decoration:none}
+.logo b{font-family:var(--display);font-weight:700;font-size:1.18rem;letter-spacing:.04em}
+.logo span{font-family:var(--mono);font-size:.58rem;color:var(--ink-soft);letter-spacing:.12em}
+.lamp-toggle{font-family:var(--mono);font-size:.62rem;letter-spacing:.1em;border:1px solid var(--ink-soft);padding:6px 11px;color:var(--ink-soft)}
+.lamp-toggle:hover{border-color:var(--stamp);color:var(--stamp)}
+
+/* ---- two-pane workspace ---- */
+.workspace{flex:1;display:flex;min-height:0}
+
+/* sidebar */
+#sidebar{width:344px;flex:none;display:flex;flex-direction:column;border-right:2px solid var(--ink);
+  background:color-mix(in srgb,var(--manila-deep) 55%,var(--card))}
+.side-head{padding:14px;border-bottom:1px solid var(--rule)}
+#paper-selector{font-family:var(--mono);font-size:.76rem;color:var(--ink);background:var(--card);
+  border:2px solid var(--ink);padding:9px 10px;width:100%;cursor:pointer}
+#paper-selector:focus{outline:2px solid var(--stamp);outline-offset:0}
+#stats{display:flex;gap:16px;padding:10px 14px;border-bottom:1px solid var(--rule);
+  font-family:var(--mono);font-size:.66rem;letter-spacing:.04em;color:var(--ink-soft)}
+.stat-item{display:flex;align-items:center;gap:5px}
+.stat-item b{font-size:.86rem;color:var(--ink)}
+.reviewer-wrap{padding:10px 14px;border-bottom:1px solid var(--rule)}
+#reviewer-input{font-family:var(--mono);font-size:.72rem;color:var(--ink);background:var(--card);
+  border:1.5px solid var(--ink);padding:7px 9px;width:100%}
+#reviewer-input:focus{outline:2px solid var(--stamp);outline-offset:0}
+#entry-list{flex:1;overflow-y:auto}
+.entry-item{padding:12px 14px;border-bottom:1px solid var(--rule);cursor:pointer;
+  border-left:3px solid transparent;transition:background .12s}
+.entry-item:hover{background:color-mix(in srgb,var(--stamp) 6%,transparent)}
+.entry-item.active{background:color-mix(in srgb,var(--stamp) 12%,transparent);border-left-color:var(--stamp)}
+.entry-item .eid{display:flex;align-items:center;gap:7px;font-family:var(--mono);font-size:.64rem;
+  letter-spacing:.08em;color:var(--ink-soft);margin-bottom:5px}
+.entry-item .claim{font-family:var(--body);font-size:.86rem;line-height:1.45;color:var(--ink)}
+
+/* status badges → mini rubber-stamps */
+.badge{font-family:var(--mono);font-size:.52rem;font-weight:600;letter-spacing:.1em;text-transform:uppercase;
+  padding:2px 6px;border:1.5px solid currentColor;border-radius:2px;white-space:nowrap;display:inline-block}
+.badge-draft{color:var(--ink-soft)}
+.badge-approved{color:var(--ok)}
+.badge-rejected{color:var(--due-red)}
+.badge-flagged{color:var(--ember)}
+
+/* main */
+#main{flex:1;display:flex;flex-direction:column;min-width:0}
+#toolbar{flex:none;display:flex;gap:10px;align-items:center;padding:12px 22px;
+  border-bottom:2px solid var(--ink);background:color-mix(in srgb,var(--manila) 92%,transparent)}
+#toolbar button{font-family:var(--mono);font-size:.66rem;font-weight:600;letter-spacing:.08em;
+  border:2px solid var(--ink);background:var(--card);padding:9px 15px;box-shadow:3px 3px 0 var(--ink);
+  transition:transform .16s var(--ease),box-shadow .16s var(--ease),background .2s}
+#toolbar button:hover{transform:translate(-2px,-2px);box-shadow:5px 5px 0 var(--stamp)}
+#toolbar button:active{transform:none;box-shadow:2px 2px 0 var(--ink)}
+#toolbar .btn-approve{color:var(--ok);border-color:var(--ok)}
+#toolbar .btn-approve:hover{box-shadow:5px 5px 0 var(--ok)}
+#toolbar .btn-reject{color:var(--due-red);border-color:var(--due-red)}
+#toolbar .btn-reject:hover{box-shadow:5px 5px 0 var(--due-red)}
+#toolbar .btn-flag{color:var(--ember);border-color:var(--ember)}
+#toolbar .btn-flag:hover{box-shadow:5px 5px 0 var(--ember)}
+#toolbar .btn-export{margin-left:auto;background:var(--ink);color:var(--card)}
+#toolbar .btn-export:hover{background:var(--stamp);border-color:var(--stamp);box-shadow:5px 5px 0 var(--stamp)}
+#toolbar .status{font-family:var(--mono);font-size:.64rem;letter-spacing:.06em;color:var(--ink-soft)}
+
+#content{flex:1;overflow-y:auto;padding:28px clamp(22px,4vw,40px)}
+#content h3{font-size:1.62rem;line-height:1.18;margin-bottom:20px;max-width:62ch}
+.section{margin-bottom:26px}
+.section h4{font-family:var(--mono);font-size:.62rem;font-weight:600;letter-spacing:.18em;text-transform:uppercase;
+  color:var(--ink-soft);padding-bottom:6px;margin-bottom:12px;border-bottom:1px solid var(--rule)}
+.section>p{font-family:var(--mono);font-size:.82rem;letter-spacing:.04em;color:var(--ink)}
+.field-grid{display:grid;grid-template-columns:200px 1fr;gap:9px 16px;font-size:.92rem}
+.field-grid .key{font-family:var(--mono);font-size:.7rem;letter-spacing:.06em;text-transform:uppercase;
+  color:var(--ink-soft);align-self:center}
+.field-grid .val{font-family:var(--body);color:var(--ink)}
+
+.evidence-card{background:var(--card);border:2px solid var(--ink);padding:14px 18px;margin-bottom:12px}
+.evidence-card .ev-meta{font-family:var(--mono);font-size:.58rem;letter-spacing:.08em;color:var(--stamp);
+  margin-bottom:8px;text-transform:uppercase}
+.evidence-card .ev-text{font-family:var(--body);font-size:.98rem;line-height:1.6}
+.evidence-card .ev-model{font-family:var(--body);font-size:.86rem;color:var(--ink-soft);margin-top:6px}
+
+/* entity tags → litkb .tag idiom (gene/default green; protein violet; drug ember; pathway neutral) */
+.entity-tag{display:inline-block;font-family:var(--mono);font-size:.58rem;letter-spacing:.08em;
+  border:1px solid var(--ok);color:var(--ok);padding:3px 8px;margin:3px 3px 0 0;white-space:nowrap}
+.entity-tag.type-protein{border-color:var(--stamp);color:var(--stamp)}
+.entity-tag.type-drug{border-color:var(--ember);color:var(--ember)}
+.entity-tag.type-pathway{border-color:var(--ink-soft);color:var(--ink-soft)}
+
+#notes-area{font-family:var(--body);font-size:.95rem;color:var(--ink);background:var(--card);
+  border:1.5px solid var(--ink);padding:11px 12px;width:100%;min-height:90px;resize:vertical}
+#notes-area:focus{outline:2px solid var(--stamp);outline-offset:0}
+
+.notes-foot{flex:none;padding:14px 22px;border-top:2px solid var(--ink);
+  background:color-mix(in srgb,var(--manila-deep) 50%,var(--card))}
+.notes-foot label{font-family:var(--mono);font-size:.6rem;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--ink-soft);display:block;margin-bottom:6px}
+#export-notes-area{font-family:var(--body);font-size:.9rem;color:var(--ink);background:var(--card);
+  border:1.5px solid var(--ink);padding:9px 11px;width:100%;min-height:54px;resize:vertical}
+#export-notes-area:focus{outline:2px solid var(--stamp);outline-offset:0}
+
+.empty-state{text-align:center;padding:72px 20px;color:var(--ink-soft)}
+.empty-state h3{font-family:var(--display);font-size:1.5rem;color:var(--ink);margin-bottom:10px}
+.empty-state p{font-family:var(--mono);font-size:.7rem;letter-spacing:.04em}
+.loading{text-align:center;padding:40px;font-family:var(--mono);font-size:.7rem;letter-spacing:.08em;color:var(--ink-soft)}
+
+.toast{position:fixed;bottom:22px;right:22px;background:var(--ink);color:var(--card);font-family:var(--mono);
+  font-size:.68rem;letter-spacing:.04em;padding:11px 18px;border:2px solid var(--ink);box-shadow:4px 4px 0 var(--stamp);
+  z-index:1100;opacity:0;transform:translateY(8px);transition:opacity .3s,transform .3s}
+.toast.show{opacity:1;transform:none}
+
+#entry-list::-webkit-scrollbar,#content::-webkit-scrollbar{width:10px}
+#entry-list::-webkit-scrollbar-thumb,#content::-webkit-scrollbar-thumb{background:var(--rule)}
+
+@media(max-width:760px){
+  .workspace{flex-direction:column}
+  #sidebar{width:auto;max-height:42vh;border-right:none;border-bottom:2px solid var(--ink)}
+}
+</style>
+</head>
+<body>
+<nav class="bar">
+  <a class="logo" href="/"><b>litkb</b><span>853 HUMAN REVIEW</span></a>
+  <button class="lamp-toggle" onclick="toggleLamp()" title="Toggle after-hours light (L)">LIGHT</button>
+</nav>
+<div class="workspace">
+  <div id="sidebar">
+    <div class="side-head">
+      <select id="paper-selector" onchange="switchPaper(this.value)">
+        <option value="">Loading...</option>
+      </select>
+    </div>
+    <div id="stats">
+      <div class="stat-item">Total <b id="st-total">0</b></div>
+      <div class="stat-item" style="color:var(--ok)">&#10003; <b id="st-approved">0</b></div>
+      <div class="stat-item" style="color:var(--due-red)">&#10007; <b id="st-rejected">0</b></div>
+      <div class="stat-item" style="color:var(--ember)">&#9873; <b id="st-flagged">0</b></div>
+    </div>
+    <div class="reviewer-wrap">
+      <input id="reviewer-input" placeholder="Reviewer name" onchange="saveReviewer(this.value)">
+    </div>
+    <div id="entry-list"><div class="loading">Loading...</div></div>
+  </div>
+  <div id="main">
+    <div id="toolbar">
+      <button class="btn-approve" onclick="review('approved')">&#10003; Approve</button>
+      <button class="btn-reject" onclick="review('rejected')">&#10007; Reject</button>
+      <button class="btn-flag" onclick="review('needs_review')">&#9873; Flag</button>
+      <span class="status" id="current-status"></span>
+      <button class="btn-export" onclick="exportData()">Export JSON</button>
+    </div>
+    <div id="content">
+      <div class="loading">Loading data...</div>
+    </div>
+    <div class="notes-foot">
+      <label>Export Notes (paper-level)</label>
+      <textarea id="export-notes-area" placeholder="Notes to include in final export..." onchange="saveExportNotes(this.value)"></textarea>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+let DATA = null;
+let activeId = null;
+let reviewState = {entries:{}};
+let currentPaperId = null;
+let allPapers = [];
+
+function showError(title, msg) {
+  document.getElementById('content').innerHTML =
+    `<div class="empty-state"><h3>${title}</h3><pre style="text-align:left;font-size:12px;color:#d93025;white-space:pre-wrap">${msg}</pre></div>`;
+}
+
+async function init() {
+  try {
+    const papersResp = await fetch('/api/papers');
+    if (!papersResp.ok) throw new Error(`/api/papers returned ${papersResp.status}`);
+    allPapers = await papersResp.json();
+
+    const sel = document.getElementById('paper-selector');
+    if (allPapers.length === 0) {
+      sel.innerHTML = '<option>No papers found</option>';
+      document.getElementById('content').innerHTML =
+        '<div class="empty-state"><h3>No papers found</h3><p>Run pipeline first to generate draft entries.</p></div>';
+      return;
+    }
+    sel.innerHTML = allPapers.map(p =>
+      `<option value="${p.paper_id}">${escHtml(p.paper_id)} (${p.draft_count} drafts)</option>`
+    ).join('');
+
+    const lastPaper = localStorage.getItem('review_last_paper');
+    const initialPaper = (lastPaper && allPapers.find(p => p.paper_id === lastPaper))
+                         ? lastPaper
+                         : allPapers[0].paper_id;
+    sel.value = initialPaper;
+    await loadPaper(initialPaper);
+  } catch(e) {
+    showError('Failed to load', e.message || String(e));
+  }
+}
+
+async function switchPaper(paperId) {
+  if (!paperId || paperId === currentPaperId) return;
+  if (currentPaperId && reviewState && Object.keys(reviewState.entries||{}).length > 0) {
+    try {
+      await fetch(`/api/save?paper=${encodeURIComponent(currentPaperId)}`, {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify(reviewState)
+      });
+    } catch(e) { /* silent */ }
+  }
+  await loadPaper(paperId);
+}
+
+async function loadPaper(paperId) {
+  currentPaperId = paperId;
+  activeId = null;
+  localStorage.setItem('review_last_paper', paperId);
+  document.getElementById('entry-list').innerHTML = '<div class="loading">Loading...</div>';
+  try {
+    const resp = await fetch(`/api/data?paper=${encodeURIComponent(paperId)}`);
+    DATA = await resp.json();
+    // Normalize review_state — old format may lack 'entries' key
+    const rs = DATA.review_state || {};
+    reviewState = { entries: rs.entries || {} };
+    if (rs.reviewer) { reviewState.reviewer = rs.reviewer; }
+    if (rs.export_notes) { reviewState.export_notes = rs.export_notes; }
+    document.getElementById('reviewer-input').value = reviewState.reviewer || '';
+    document.getElementById('export-notes-area').value = reviewState.export_notes || '';
+    renderSidebar();
+    document.getElementById('content').innerHTML =
+      `<div class="empty-state"><h3>${DATA.drafts.length} draft entries loaded</h3>
+      <p>Select an entry from the sidebar to begin review</p></div>`;
+  } catch(e) {
+    showError(`Failed to load: ${paperId}`, e.message || String(e));
+  }
+}
+
+function renderSidebar() {
+  const list = document.getElementById('entry-list');
+  const counts = {total:0,approved:0,rejected:0,flagged:0};
+  let html = '';
+  DATA.drafts.forEach(d => {
+    const st = (reviewState.entries[d.entry_id] || {}).status || 'draft';
+    counts.total++;
+    if(st==='approved') counts.approved++;
+    else if(st==='rejected') counts.rejected++;
+    else if(st==='needs_review') counts.flagged++;
+    const badgeCls = st==='approved'?'approved':st==='rejected'?'rejected':st==='needs_review'?'flagged':'draft';
+    html += `<div class="entry-item${activeId===d.entry_id?' active':''}" onclick="selectEntry('${d.entry_id}')">
+      <div class="eid"><span class="badge badge-${badgeCls}">${st}</span> ${escHtml(d.entry_id)}</div>
+      <div class="claim">${escHtml(d.main_claim||'(no claim)').substring(0,110)}</div>
+    </div>`;
+  });
+  list.innerHTML = html || '<div class="empty-state">No entries</div>';
+  Object.entries(counts).forEach(([k,v]) => {
+    const el = document.getElementById('st-'+k);
+    if(el) el.textContent = v;
+  });
+}
+
+function selectEntry(eid) {
+  activeId = eid;
+  renderSidebar();
+  const d = DATA.drafts.find(x => x.entry_id === eid);
+  if(!d) return;
+  const st = (reviewState.entries[eid] || {}).status || 'draft';
+  document.getElementById('current-status').textContent = `Status: ${st}`;
+
+  const sf = d.structured_fields || {};
+  let fieldsHtml = '<div class="field-grid">';
+  Object.entries(sf).forEach(([k,v]) => {
+    let display = '';
+    if (v === null || v === undefined) display = '(none)';
+    else if (Array.isArray(v)) display = v.length ? v.join(', ') : '(empty)';
+    else if (typeof v === 'object') display = JSON.stringify(v);
+    else display = String(v);
+    fieldsHtml += `<div class="key">${escHtml(k)}</div><div class="val">${escHtml(display)}</div>`;
+  });
+  fieldsHtml += '</div>';
+
+  const evLinks = (d.evidence_links||[]).map(l => typeof l === 'string' ? l : (l.evidence_id||'')).filter(Boolean);
+  const evMap = {};
+  (DATA.evidence||[]).forEach(ev => { evMap[ev.evidence_id] = ev; });
+  let evHtml = '';
+  evLinks.forEach(evId => {
+    const ev = evMap[evId];
+    if(!ev) return;
+    const tags = (ev.raw_entities||[]).map(e => {
+      const et = e.entity_type||'';
+      const cls = et==='drug'?'type-drug':et==='protein'?'type-protein':et==='pathway'?'type-pathway':'';
+      return `<span class="entity-tag ${cls}">${escHtml(e.raw_name||'?')} (${escHtml(et||'?')})</span>`;
+    }).join(' ');
+    const evQuote = (ev.source_trace && ev.source_trace.quote) ? ev.source_trace.quote : '';
+    const evModel = ev.experimental_model ? (ev.experimental_model.model_level||'') + ' ' + (ev.experimental_model.model_name||'') : '';
+    evHtml += `<div class="evidence-card">
+      <div class="ev-meta">${escHtml(ev.evidence_id)} &middot; ${escHtml(ev.evidence_type||'')} &middot; ${escHtml(ev.polarity||'')}</div>
+      <div class="ev-text">${escHtml(evQuote)}</div>
+      <div class="ev-model">${escHtml(ev.claim||'')} ${escHtml(evModel)}</div>
+      <div style="margin-top:6px">${tags}</div>
+    </div>`;
+  });
+
+  const notes = (reviewState.entries[eid] || {}).notes || '';
+  document.getElementById('content').innerHTML = `
+    <h3>${escHtml(d.main_claim||'(No claim)')}</h3>
+    <div class="section"><h4>Evidence Type</h4><p>${escHtml(d.evidence_type||'')}</p></div>
+    <div class="section"><h4>Structured Fields</h4>${fieldsHtml}</div>
+    <div class="section"><h4>Linked Evidence (${evLinks.length})</h4>${evHtml||'<p style="color:#999">No linked evidence</p>'}</div>
+    <div class="section"><h4>Review Notes</h4>
+      <textarea id="notes-area" placeholder="Notes for this entry..."
+        onchange="saveNotes('${eid}',this.value)">${escHtml(notes)}</textarea>
+    </div>`;
+}
+
+function review(status) {
+  if(!activeId) return toast('Select an entry first');
+  reviewState.entries[activeId] = {
+    status: status,
+    notes: document.getElementById('notes-area')?.value || '',
+    reviewed_at: new Date().toISOString()
+  };
+  save();
+  renderSidebar();
+  document.getElementById('current-status').textContent = `Status: ${status}`;
+  toast(`Entry ${activeId}: ${status}`);
+}
+
+function saveNotes(eid, value) {
+  if(!reviewState.entries[eid]) reviewState.entries[eid] = {};
+  reviewState.entries[eid].notes = value;
+  save();
+}
+
+function saveReviewer(name) {
+  reviewState.reviewer = name;
+  save();
+}
+
+function saveExportNotes(notes) {
+  reviewState.export_notes = notes;
+  save();
+}
+
+async function save() {
+  reviewState.updated_at = new Date().toISOString();
+  try {
+    await fetch(`/api/save?paper=${encodeURIComponent(currentPaperId)}`, {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify(reviewState)
+    });
+  } catch(e) {
+    toast('Save failed: '+e.message);
+  }
+}
+
+function exportData() {
+  if(!currentPaperId) return toast('No paper selected');
+  window.open(`/api/export?paper=${encodeURIComponent(currentPaperId)}`, '_blank');
+  toast('Export started');
+}
+
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2000);
+}
+
+function escHtml(s) {
+  const d = document.createElement('div');
+  d.textContent = s;
+  return d.innerHTML;
+}
+
+init();
+</script>
+<script>
+/* after-hours light — same toggle the reading-room pages use */
+function toggleLamp(){
+  const on = document.body.classList.toggle('lamplight');
+  try { localStorage.setItem('litkb_lamp', on ? '1' : '0'); } catch(e) {}
+}
+try { if (localStorage.getItem('litkb_lamp') === '1') document.body.classList.add('lamplight'); } catch(e) {}
+document.addEventListener('keydown', (e) => {
+  const tag = (document.activeElement && document.activeElement.tagName) || '';
+  if ((e.key === 'l' || e.key === 'L') && !/INPUT|TEXTAREA|SELECT/.test(tag)) toggleLamp();
+});
+</script>
+</body>
+</html>

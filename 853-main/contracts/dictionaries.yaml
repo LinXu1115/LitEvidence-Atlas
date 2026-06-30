@@ -1,0 +1,39 @@
+version: 1
+entity_types:
+  - concept
+  - method
+  - outcome
+  - population
+  - intervention
+  - dataset
+  - metric
+  - other
+relation_types:
+  - affects
+  - measures
+  - associated_with
+  - supports
+  - contradicts
+  - describes
+  - compares
+  - other
+evidence_types:
+  - intervention_effect
+  - measurement_method
+  - association
+  - mechanism
+  - review_summary
+  - other
+polarity:
+  - positive
+  - negative
+  - mixed
+  - neutral
+  - unclear
+confidence_guidance:
+  high: Direct experimental, observational, or analytical evidence with a clear source span.
+  medium: Evidence is explicit but limited by context, design, or partial reporting.
+  low: Claim is tentative, indirect, or requires manual review.
+normalization:
+  require_source_span: true
+  keep_unknown_terms_for_review: true

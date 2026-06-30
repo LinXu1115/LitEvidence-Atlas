@@ -1,0 +1,2 @@
+"""Optional ingest workflow adapters."""
+

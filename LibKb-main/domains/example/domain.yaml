@@ -1,0 +1,7 @@
+# 领域元信息(§3)。本包仅作演示:软件工程实证研究(empirical SE)。
+# 领域知识只存在于 domains/ 下;litkb/ 核心代码对这些内容零感知(§1)。
+version: 1
+name: empirical-se-demo
+language: [en, zh]
+owner: project-owner
+description: 演示用领域包:软件工程实证研究。建真实领域时可 `litkb domain new <name>` 复制本包改写。

@@ -1,0 +1,14 @@
+{# 证据分级提示词(W16 接入)。渲染变量:tiers / hints / method_summary #}
+依据以下证据等级定义,判断这篇文献的研究方法属于哪一级:
+
+{% for tier in tiers %}{{ tier.id }} = {{ tier.label }}{% if tier.criteria %}(判据:{{ tier.criteria | join('; ') }}){% endif %}
+{% endfor %}
+
+特征线索:
+{% for tid, kws in hints.items() %}- {{ tid }}: {{ kws | join(', ') }}
+{% endfor %}
+
+研究方法摘要:
+{{ method_summary }}
+
+只输出 JSON:{"tier": "<id>", "reason": "<一句话理由>"}

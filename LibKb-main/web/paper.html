@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Record | litkb reading room</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..700&family=Newsreader:ital,opsz,wght@0,6..72,300..600;1,6..72,300..600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/styles.css?v=final-20260615">
+</head>
+<body>
+
+<nav class="bar">
+  <a class="logo" href="index.html"><b id="brand">litkb</b><span id="tagline">DOMAIN-NEUTRAL EVIDENCE ATLAS</span></a>
+  <div class="navlinks">
+    <a href="index.html">BROWSE</a>
+    <a href="search.html">SEARCH</a>
+    <a href="ingest.html">INGEST</a>
+    <a href="review.html">REVIEW</a>
+    <a href="relations.html">RELATIONS</a>
+    <a href="paper.html?id=1&v=final-20260615" aria-current="page">RECORD</a>
+    <a href="reader.html?id=1&v=final-20260615">READING ROOM</a>
+    <a href="settings.html">SETTINGS</a>
+  </div>
+  <button class="lamp-toggle" title="Toggle after-hours light (L)">LIGHT</button>
+  <button class="auth-logout" onclick="logout()">退出登录</button>
+</nav>
+
+<div class="crumbs" id="crumbs"><a href="index.html">BROWSE</a> / <span id="crumb-axis">RECORD</span></div>
+
+<div class="layout">
+  <main id="main"></main>
+  <aside class="side" id="side"></aside>
+</div>
+
+<dialog id="citeModal" aria-label="Cite this record">
+  <h2 style="font-size:1.2rem">Cite this record</h2>
+  <div class="cite-tabs" role="tablist">
+    <button role="tab" aria-selected="true" data-f="bibtex">BIBTEX</button>
+    <button role="tab" aria-selected="false" data-f="apa">APA</button>
+    <button role="tab" aria-selected="false" data-f="mla">MLA</button>
+  </div>
+  <div id="citeText" class="citebox"></div>
+  <div class="actions" style="margin-top:18px">
+    <button class="btn primary" id="copyCite">COPY TO CLIPBOARD</button>
+    <button class="btn quiet" id="closeCite">CLOSE</button>
+  </div>
+</dialog>
+
+<footer class="foot">
+  <span id="foot-left">2026 | the litkb reading room</span>
+  <span id="foot-right">LOCAL RECORD VIEW</span>
+</footer>
+
+<script src="assets/app.js?v=final-20260615"></script>
+<script src="data/papers.js?v=final-20260615"></script>
+<script src="data/claims.js?v=final-20260615"></script>
+<script>
+ (async function boot() {
+const auth = await import('./auth-guard.js');
+window.logout = auth.logout;
+await auth.requireLogin();
+await DATA.load();
+brand.textContent = SITE.name;
+tagline.textContent = SITE.tagline;
+document.getElementById('foot-left').textContent = `2026 | the ${SITE.name} reading room`;
+document.getElementById('foot-right').textContent = SITE.edition;
+
+const id = param('id', '1');
+const p = DATA.paper(id);
+const main = $('#main');
+const side = $('#side');
+
+if (!p) {
+  main.innerHTML = `<div class="empty" style="margin-top:40px">RECORD ${esc(id)} IS NOT IN THIS SNAPSHOT.<br><br><a class="btn quiet" href="index.html">BACK TO THE SHELF</a></div>`;
+} else {
+  document.title = `${p.title} | litkb`;
+  const [g, gl] = ctypeGlyph(p.axis);
+  const claims = DATA.claimsFor(p.id);
+  const pdfUrl = p.pdf_url || `/api/document/${p.id}/pdf`;
+  const pdfAvailable = p.pdf_available !== false;
+  $('#crumb-axis').innerHTML = `${gl.toUpperCase()} / <span style="color:var(--ink)">${esc(p.call)}</span>`;
+
+  function evRow(e, isThis) {
+    const span = (e.source_span || '').trim();
+    const hasGoodSpan = span.length > 10 && !/^(article|title|abstract|introduction|methods?)$/i.test(span);
+    const spanHtml = hasGoodSpan
+      ? `<div class="span" style="font-style:italic;color:var(--ink);line-height:1.5;margin-top:4px">"${esc(span)}"</div>`
+      : '';
+    const srcLabel = isThis
+      ? 'THIS RECORD'
+      : `<a href="paper.html?id=${e.document_id}&v=final-20260615" style="color:var(--stamp)">${esc(e.title)} (${e.year})</a>`;
+    const secPath = (e.section_path || '').trim();
+    const secHtml = secPath && !/^(title|article)$/i.test(secPath) ? ` · §${esc(secPath)}` : '';
+    return `<div class="ev" style="${isThis ? 'background:color-mix(in srgb,var(--stamp) 7%,transparent);padding:8px;margin:-4px' : ''}">
+      <span class="tier ${TIER.cls(e.tier)}" style="align-self:start">${TIER.label(e.tier)}</span>
+      <div>
+        <div class="src">${srcLabel}${secHtml} | w=${e.weight}</div>
+        ${spanHtml}
+      </div>
+    </div>`;
+  }
+
+  function claimCard(c) {
+    return `<div class="claimcard">
+      <div class="chead">
+        <span class="tier ${TIER.cls(c.aggregate_tier)}" title="${esc(c.aggregate_tier || '')}">${TIER.label(c.aggregate_tier)}</span>
+        ${c.conflicted ? '<span class="stamp-contested">CONTESTED</span>' : ''}
+        <span class="ctype">${g} <b>${esc(c.axis)}</b></span>
+        <span class="mono" style="font-size:.58rem;color:var(--ink-soft);margin-left:auto">${esc(c.claim_id)} | ${c.evidence.length} SOURCE${c.evidence.length > 1 ? 'S' : ''}</span>
+      </div>
+      <div class="stmt">${esc(c.statement)}</div>
+      <div class="so"><span>${esc(c.subject)}</span><span class="arrow">-> ${esc(c.direction)} -></span><span>${esc(c.outcome)}</span></div>
+      <div class="evlist">${c.evidence.map((e) => evRow(e, String(e.document_id) === String(p.id))).join('')}</div>
+    </div>`;
+  }
+
+  const headStamps = TIER.order(p.tier_mix)
+    .filter((t) => p.tier_mix[t] > 0)
+    .map((t) => `<span class="tier ${TIER.cls(t)}">${TIER.label(t)} x${p.tier_mix[t]}</span>`)
+    .join('');
+
+  main.innerHTML = `
+    <div class="headblock reveal in">
+      <div class="stamprow">
+        <span class="callno">CALL NO. ${esc(p.call)} | DOI ${esc(p.doi)}</span>
+        <span class="stamp-mini">PEER REVIEWED</span>
+        ${p.oa ? '<span class="tag ok">OPEN ACCESS</span>' : ''}
+      </div>
+      <h1>${esc(p.title)}</h1>
+      <p class="byline">${(p.authors || []).map((a, i) => `${esc(a)}${p.affiliations && p.affiliations[i] ? `<span class="aff">${i + 1}</span>` : ''}`).join(', ')}</p>
+      <p class="metaline">${(p.affiliations || []).map((a, i) => `<span>${i + 1} ${esc(String(a).toUpperCase())}</span>`).join('')}</p>
+      <p class="metaline"><span>${esc((p.venue || '').toUpperCase())}</span><span>PUBLISHED ${p.year}</span></p>
+      <div class="actions">
+        <a class="btn primary" href="reader.html?id=${p.id}&v=final-20260615">OPEN IN READING ROOM</a>
+        <button class="btn" id="pdfBtn">${pdfAvailable ? 'OPEN SOURCE PDF' : 'PDF NOT AVAILABLE'}</button>
+        <button class="btn" id="citeBtn">CITE</button>
+        <button class="btn quiet" id="saveBtn">SAVE TO SHELF</button>
+      </div>
+      ${pdfAvailable ? `<p class="metaline"><span>ORIGINAL PDF ON FILE</span><span><a href="${pdfUrl}" target="_blank" rel="noopener" style="color:var(--stamp)">OPEN DIRECTLY</a></span></p>` : ''}
+    </div>
+
+    <section class="section reveal">
+      <h2>Abstract</h2>
+      <p class="abstract">${esc(p.abstract || '')}</p>
+      <div class="kw">${(p.keywords || []).map((k, i) => `<span class="tag ${i < 2 ? 'violet' : ''}">${esc(String(k).toUpperCase())}</span>`).join('')}</div>
+    </section>
+
+    <section class="section reveal">
+      <h2>Claims this record supports <span class="mono" style="font-size:.62rem;color:var(--ink-soft)">(${claims.length})</span></h2>
+      <p style="color:var(--ink-soft);font-size:.94rem;max-width:70ch">Each claim card shows the aggregate result and highlights this record's exact evidence span.</p>
+      ${claims.length ? claims.map(claimCard).join('') : '<div class="empty" style="margin-top:14px">No graded claims extracted from this record in this snapshot.</div>'}
+    </section>
+
+    <section class="section reveal">
+      <h2>References ${(p.refs || []).length ? `<span class="mono" style="font-size:.62rem;color:var(--ink-soft)">(${p.refs.length})</span>` : ''}</h2>
+      ${(p.refs || []).length ? `<div class="refs">${p.refs.map((r) => `<div class="ref"><p>${esc(r)}</p></div>`).join('')}</div>` : '<p style="color:var(--ink-soft)">Reference list not captured in this snapshot.</p>'}
+    </section>`;
+
+  const tierKeys = TIER.order(p.tier_mix);
+  const total = tierKeys.reduce((sum, key) => sum + Number(p.tier_mix[key] || 0), 0) || 1;
+  const pct = (n) => (100 * n / total).toFixed(0);
+  const tierBars = tierKeys.length
+    ? tierKeys.map((t) => `<i class="${TIER.cls(t)}" style="width:${pct(p.tier_mix[t])}%"></i>`).join('')
+    : '<i class="unscored" style="width:100%"></i>';
+  const tierKeyText = tierKeys.length
+    ? tierKeys.map((t) => `${TIER.label(t)} ${p.tier_mix[t]}`).join('   ')
+    : 'UNSCORED';
+
+  side.innerHTML = `
+    <div class="panel reveal">
+      <div class="big">${claims.length}</div>
+      <span class="label" style="margin-top:8px">CLAIMS ON THIS RECORD</span>
+      <div class="tierbar" title="evidence-tier mix">${tierBars}</div>
+      <div class="tierkey">${tierKeyText}</div>
+    </div>
+    <div class="panel reveal">
+      <span class="label">RECORD DETAILS</span>
+      <p class="mono" style="font-size:.7rem;line-height:2.1;letter-spacing:.03em">
+        AXIS | ${g} ${gl.toUpperCase()}<br>
+        APPROACH | ${esc(String(p.method || '').toUpperCase())}<br>
+        CLAIM LINKS | ${claims.length}<br>
+        CITED BY | ${Number(p.cites || 0)}<br>
+        PDF | ${pdfAvailable ? 'ON FILE' : 'MISSING'}<br>
+        CONFIG | ${esc((claims[0] && claims[0].config_version) || 'local-snapshot')}
+      </p>
+    </div>
+    <div class="panel related reveal">
+      <span class="label">SAME AXIS ON THE SHELF</span>
+      ${DATA.papers().filter((x) => x.axis === p.axis && x.id !== p.id).slice(0, 3)
+        .map((x) => `<a href="paper.html?id=${x.id}&v=final-20260615">${esc(x.title)}<span class="v">${esc((x.authors && x.authors[0]) || '')} | ${x.year}</span></a>`).join('') || '<p class="mono" style="font-size:.66rem;color:var(--ink-soft)">No adjacent records on this axis.</p>'}
+    </div>`;
+
+  $('#pdfBtn').addEventListener('click', () => {
+    if (!pdfAvailable) {
+      toast('No source PDF is available for this record.');
+      return;
+    }
+    window.open(pdfUrl, '_blank', 'noopener');
+  });
+  $('#saveBtn').addEventListener('click', (e) => {
+    e.target.textContent = 'ON YOUR SHELF';
+    toast('Filed under your reader card.');
+  });
+  $$('.reveal').forEach((el) => el.classList.add('in'));
+
+  const fmts = citeFormats(p);
+  const dlg = $('#citeModal');
+  function setFmt(f) {
+    $('#citeText').textContent = fmts[f];
+    $$('.cite-tabs button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.f === f)));
+  }
+  $('#citeBtn').addEventListener('click', () => { setFmt('bibtex'); dlg.showModal(); });
+  $$('.cite-tabs button').forEach((b) => b.addEventListener('click', () => setFmt(b.dataset.f)));
+  $('#copyCite').addEventListener('click', () => {
+    navigator.clipboard?.writeText($('#citeText').textContent);
+    toast('Citation copied.');
+  });
+  $('#closeCite').addEventListener('click', () => dlg.close());
+}
+})();
+</script>
+<script type="module">
+  import { requireLogin, logout } from "./auth-guard.js";
+  await requireLogin();
+
+  window.logout = logout;
+</script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+# 两阶段相关性评分(§3.2):规则粗筛 → LLM 精筛。
+version: 1
+stages:
+  rule_stage:
+    method: weighted_term_match     # 术语加权命中(标题×3,摘要×2,正文×1,W9 实现)
+    pass_threshold: 0.15
+  llm_stage:
+    rubric: |
+      5 = 核心研究对象完全在领域范围内
+      4 = 主要内容相关,含少量跨领域内容
+      3 = 部分相关(某一章节/实验相关)
+      2 = 仅顺带提及
+      1 = 不相关
+    in_scope_min: 4
+    borderline_range: [3, 3]        # 命中 → 强制人工审核队列
+calibration:
+  threshold_history: []             # 由反馈机制自动维护(§6)

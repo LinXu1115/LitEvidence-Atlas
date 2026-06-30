@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Review — litkb</title>
+<meta name="description" content="Human-in-the-loop review desk: approve processed documents into the knowledge base, and approve mined terms into the glossary.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..700&family=Newsreader:ital,opsz,wght@0,6..72,300..600;1,6..72,300..600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/styles.css?v=final-20260615">
+<style>
+  .review{max-width:900px;margin:0 auto;padding:clamp(22px,4vw,40px) clamp(18px,4vw,48px) 80px}
+  .review h1{font-family:var(--display);font-weight:600;font-size:clamp(1.7rem,4vw,2.3rem);letter-spacing:-.01em;margin:.2em 0 .15em}
+  .review .lead{font-family:var(--body);color:var(--ink-soft);max-width:64ch;line-height:1.55;margin-bottom:22px}
+
+  /* reviewer + stats bar */
+  .rv-bar{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;
+    border:1.5px solid var(--ink);background:var(--card);padding:12px 16px;margin-bottom:20px}
+  .rv-bar .stats{display:flex;gap:18px;flex-wrap:wrap}
+  .rv-bar .stat{font-family:var(--mono);font-size:.66rem;letter-spacing:.06em;color:var(--ink-soft)}
+  .rv-bar .stat b{font-family:var(--display);font-size:1.15rem;color:var(--ink);margin-right:5px}
+  .rv-bar .rv-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+  .rv-bar .who{display:flex;align-items:center;gap:8px}
+  .rv-bar .who label{font-family:var(--mono);font-size:.6rem;letter-spacing:.1em;color:var(--ink-soft)}
+  .rv-bar .who input{font-family:var(--mono);font-size:.78rem;border:1px solid var(--rule);background:var(--bg);padding:6px 9px;width:130px}
+
+  /* tabs */
+  .tabs{display:flex;gap:0;border-bottom:1.5px solid var(--rule);margin-bottom:22px}
+  .tab{font-family:var(--mono);font-size:.74rem;letter-spacing:.08em;padding:11px 18px;cursor:pointer;
+    color:var(--ink-soft);border:1.5px solid transparent;border-bottom:none;margin-bottom:-1.5px;background:none}
+  .tab .cnt{font-size:.64rem;opacity:.8;margin-left:5px}
+  .tab.sel{color:var(--ink);border-color:var(--rule);background:var(--card);font-weight:600}
+  .tab.sel .cnt{color:var(--stamp);opacity:1}
+
+  /* cards */
+  .card{border:1.5px solid var(--rule);background:var(--card);padding:18px 18px 16px;margin-bottom:16px}
+  .card .c-top{display:flex;align-items:flex-start;gap:10px;margin-bottom:8px}
+  .card .c-title{font-family:var(--display);font-weight:600;font-size:1.08rem;line-height:1.3;flex:1}
+  .badge{font-family:var(--mono);font-size:.56rem;letter-spacing:.08em;padding:3px 7px;border:1px solid;white-space:nowrap}
+  .badge.det{border-color:var(--stamp);color:var(--stamp)}
+  .badge.unc{border-color:var(--ember);color:var(--ember)}
+  .badge.tier{border-color:var(--ink-soft);color:var(--ink-soft)}
+  .meta-row{font-family:var(--mono);font-size:.66rem;letter-spacing:.03em;color:var(--ink-soft);margin-bottom:10px}
+  .meta-row span{margin-right:14px}
+  .abs{font-family:var(--body);font-size:.86rem;line-height:1.55;color:var(--ink-soft);
+    margin:8px 0 10px;max-height:5.2em;overflow:hidden;position:relative}
+  .claims-mini{border-top:1px dashed var(--rule);padding-top:10px;margin-top:6px}
+  .claims-mini .cm-head{font-family:var(--mono);font-size:.6rem;letter-spacing:.1em;color:var(--ink-soft);margin-bottom:7px}
+  .claim-li{font-family:var(--body);font-size:.82rem;line-height:1.5;padding:7px 0;border-bottom:1px solid var(--rule);display:grid;grid-template-columns:auto 1fr;gap:8px;align-items:start}
+  .claim-li:last-child{border-bottom:none}
+  .claim-li .ct{font-family:var(--mono);font-size:.56rem;border:1px solid var(--rule);padding:2px 5px;height:fit-content;color:var(--ink-soft)}
+  .claim-edit{display:flex;flex-direction:column;gap:6px}
+  .claim-edit textarea{width:100%;border:1px solid transparent;background:transparent;color:var(--ink);
+    font-family:var(--body);font-size:.9rem;line-height:1.5;resize:vertical;min-height:3.3em;padding:2px 4px}
+  .claim-edit textarea:focus{outline:none;border-color:var(--stamp);background:var(--bg)}
+  .claim-li.dirty .ct{border-color:var(--stamp);color:var(--stamp)}
+  .claim-reason{border-left:3px solid var(--stamp);padding:8px 0 8px 10px;background:var(--bg)}
+  .claim-reason label{display:block;font-family:var(--mono);font-size:.56rem;letter-spacing:.1em;color:var(--ink-soft);margin-bottom:4px}
+  .claim-reason textarea{font-family:var(--mono);font-size:.76rem;border:1px solid var(--rule);background:var(--card);min-height:3em;padding:7px 9px}
+  .kw{margin:8px 0 2px}
+  .kw .chip{display:inline-block;font-family:var(--mono);font-size:.64rem;border:1px solid var(--rule);padding:2px 7px;margin:0 5px 5px 0;background:var(--bg)}
+
+  /* term candidate rows */
+  .term-card{border:1.5px solid var(--rule);background:var(--card);padding:15px 16px;margin-bottom:13px}
+  .term-grid{display:grid;grid-template-columns:1.3fr .8fr 1.4fr .55fr;gap:10px;align-items:end}
+  @media(max-width:680px){.term-grid{grid-template-columns:1fr 1fr}}
+  .fld{display:flex;flex-direction:column;gap:4px}
+  .fld label{font-family:var(--mono);font-size:.56rem;letter-spacing:.1em;color:var(--ink-soft)}
+  .fld input{font-family:var(--mono);font-size:.8rem;border:1px solid var(--rule);background:var(--bg);padding:7px 9px;width:100%}
+  /* editable document fields (review-before-ingest) */
+  .doc-edit{display:grid;grid-template-columns:1fr 1fr;gap:11px;margin:6px 0 12px;
+    padding:14px;border:1px dashed var(--rule);background:var(--bg)}
+  @media(max-width:640px){.doc-edit{grid-template-columns:1fr}}
+  .doc-edit .fld.span2{grid-column:1 / -1}
+  .doc-edit .fld input,.doc-edit .fld select,.doc-edit .fld textarea{
+    font-family:var(--mono);font-size:.8rem;border:1px solid var(--rule);background:var(--card);padding:7px 9px;width:100%}
+  .doc-edit .fld textarea{font-family:var(--body);font-size:.86rem;line-height:1.5;resize:vertical}
+  .doc-edit .fld input:focus,.doc-edit .fld select:focus,.doc-edit .fld textarea:focus{outline:none;border-color:var(--stamp)}
+
+  .term-meta{font-family:var(--mono);font-size:.62rem;color:var(--ink-soft);margin-top:9px;letter-spacing:.02em}
+  .term-meta .reason{font-family:var(--body);font-size:.82rem;color:var(--ink-soft);margin-top:5px;line-height:1.5}
+
+  .row-actions{display:flex;gap:10px;margin-top:13px;flex-wrap:wrap}
+  .btn.approve{border-color:var(--ok);color:var(--ok)}
+  .btn.approve:hover{background:var(--ok);color:var(--card)}
+  .btn.reject{border-color:var(--due-red);color:var(--due-red)}
+  .btn.reject:hover{background:var(--due-red);color:var(--card)}
+
+  .empty{font-family:var(--mono);font-size:.78rem;color:var(--ink-soft);text-align:center;padding:50px 20px;border:1.5px dashed var(--rule)}
+  .empty .big{font-size:2rem;display:block;margin-bottom:10px;opacity:.6}
+
+  .config-note{font-family:var(--body);font-size:.82rem;color:var(--ink-soft);line-height:1.5;
+    border-left:3px solid var(--stamp);padding:8px 0 8px 14px;margin-top:26px}
+  .config-note code{font-family:var(--mono);font-size:.74rem;background:var(--card);padding:1px 5px;border:1px solid var(--rule)}
+  .resolved{opacity:.5}
+
+  /* ===== two-pane review desk (master–detail) — matches the 853 review tool ===== */
+  body{height:100vh;display:flex;flex-direction:column;overflow:hidden}
+  nav.bar{flex:none}
+  .workspace{flex:1;display:flex;min-height:0}
+  #sidebar{width:360px;flex:none;display:flex;flex-direction:column;min-height:0;
+    border-right:2px solid var(--ink);background:color-mix(in srgb,var(--manila-deep) 55%,var(--card))}
+  .side-head{flex:none}
+  .side-head .tabs{display:flex;margin:0;border-bottom:1px solid var(--rule)}
+  .side-head .tab{flex:1;text-align:center;padding:12px 8px;margin:0;border:none;border-bottom:2px solid transparent;border-radius:0}
+  .side-head .tab.sel{background:var(--card);border-bottom-color:var(--stamp);color:var(--ink)}
+  .side-stats{display:flex;gap:14px;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid var(--rule)}
+  .side-stats .stat{font-family:var(--mono);font-size:.62rem;letter-spacing:.04em;color:var(--ink-soft)}
+  .side-stats .stat b{font-family:var(--display);font-size:1rem;color:var(--ink);margin-right:5px}
+  .side-who{display:flex;gap:8px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--rule)}
+  .side-who label{font-family:var(--mono);font-size:.56rem;letter-spacing:.1em;color:var(--ink-soft)}
+  .side-who input{flex:1;min-width:0;font-family:var(--mono);font-size:.74rem;border:1px solid var(--ink);background:var(--card);padding:6px 9px}
+  .side-who .btn{flex:none;padding:7px 10px;font-size:.58rem;box-shadow:2px 2px 0 var(--ink)}
+  #list{flex:1;overflow-y:auto;min-height:0}
+  .li-row{padding:11px 14px;border-bottom:1px solid var(--rule);cursor:pointer;border-left:3px solid transparent;transition:background .12s}
+  .li-row:hover{background:color-mix(in srgb,var(--stamp) 6%,transparent)}
+  .li-row.active{background:color-mix(in srgb,var(--stamp) 12%,transparent);border-left-color:var(--stamp)}
+  .li-head{display:flex;align-items:center;gap:7px;margin-bottom:6px}
+  .li-head .li-id{font-family:var(--mono);font-size:.56rem;letter-spacing:.06em;color:var(--ink-soft);margin-left:auto}
+  .li-title{font-family:var(--body);font-size:.9rem;line-height:1.4;color:var(--ink);
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .li-empty{font-family:var(--mono);font-size:.7rem;color:var(--ink-soft);text-align:center;padding:28px 16px}
+  #content{flex:1;overflow-y:auto;min-height:0;padding:24px clamp(20px,4vw,40px)}
+  #content .card,#content .term-card{border:none;background:transparent;padding:0;margin:0}
+  #content .empty{margin-top:7vh}
+  .foot{flex:none}
+  @media(max-width:760px){
+    .workspace{flex-direction:column}
+    #sidebar{width:auto;max-height:44vh;border-right:none;border-bottom:2px solid var(--ink)}
+  }
+</style>
+</head>
+<body>
+
+<nav class="bar">
+  <a class="logo" href="index.html"><b id="brand">litkb</b><span id="tagline">DOMAIN-NEUTRAL EVIDENCE ATLAS</span></a>
+  <div class="navlinks">
+    <a href="index.html">BROWSE</a>
+    <a href="search.html">SEARCH</a>
+    <a href="ingest.html">INGEST</a>
+    <a href="review.html" aria-current="page">REVIEW</a>
+    <a href="relations.html">RELATIONS</a>
+    <a href="reader.html?id=1&v=final-20260615">READING ROOM</a>
+    <a href="settings.html">SETTINGS</a>
+  </div>
+  <button class="lamp-toggle" title="Toggle after-hours light (L)">◐ LIGHT</button>
+  <button class="auth-logout" onclick="logout()">退出登录</button>
+</nav>
+
+<div class="workspace">
+  <aside id="sidebar">
+    <div class="side-head">
+      <div class="tabs">
+        <button class="tab sel" id="tabDocs" data-tab="docs">文档审核 <span class="cnt" id="cntDocs"></span></button>
+        <button class="tab" id="tabTerms" data-tab="terms">词典候选 <span class="cnt" id="cntTerms"></span></button>
+      </div>
+      <div class="side-stats" id="stats">
+        <span class="stat"><b id="stDocs">–</b>待审文档</span>
+        <span class="stat"><b id="stTerms">–</b>待审术语</span>
+        <span class="stat"><b id="stTermsOk">–</b>已入字典</span>
+      </div>
+      <div class="side-who">
+        <label>REVIEWER</label>
+        <input id="reviewer" placeholder="你的名字" />
+        <button class="btn" id="exportReviewBtn" type="button">EXPORT</button>
+      </div>
+    </div>
+    <div id="list"><div class="li-empty">加载中…</div></div>
+  </aside>
+
+  <main id="content"></main>
+</div>
+
+<footer class="foot">
+  <span id="foot-left">© 2026 · the litkb reading room</span>
+  <span class="mono" style="font-size:.62rem;color:var(--ink-soft)">人在回路闸口 · 批准文档入库 / 批准术语写入字典 · API <code id="apiBaseLbl">http://localhost:8000</code> · <a href="settings.html" style="color:var(--stamp)">SETTINGS</a></span>
+  <span id="foot-right">QUIET, PLEASE 🔬</span>
+</footer>
+
+<script src="assets/app.js?v=final-20260615"></script>
+<script>
+brand.textContent = SITE.name; tagline.textContent = SITE.tagline;
+document.getElementById('foot-left').textContent = `© 2026 · the ${SITE.name} reading room`;
+document.getElementById('foot-right').textContent = `${SITE.edition} · QUIET, PLEASE 🔬`;
+
+const savedApiBase = localStorage.getItem('litkb.api_base');
+const isLocalPage = ['localhost', '127.0.0.1', '::1'].includes(location.hostname);
+const API_BASE = savedApiBase || (isLocalPage ? 'http://localhost:8000' : location.origin);
+document.getElementById('apiBaseLbl').textContent = API_BASE;
+async function guardedFetch(input, init) {
+  if (window.authFetch) return window.authFetch(input, init);
+  const auth = await import('./auth-guard.js');
+  window.logout = auth.logout;
+  await auth.requireLogin();
+  return auth.authFetch(input, init);
+}
+
+/* reviewer name persistence */
+const reviewerEl = document.getElementById('reviewer');
+reviewerEl.value = localStorage.getItem('litkb.reviewer') || '';
+reviewerEl.addEventListener('input', () => localStorage.setItem('litkb.reviewer', reviewerEl.value));
+const reviewer = () => reviewerEl.value.trim() || null;
+
+const panel = document.getElementById('content');   // detail pane (master–detail)
+const listPane = document.getElementById('list');    // sidebar list of pending items
+let docItems = [], termItems = [], activeId = null;
+let currentTab = (location.hash.replace('#', '') === 'terms') ? 'terms' : 'docs';
+
+/* ---- tabs ---- */
+document.querySelectorAll('.tab').forEach(t => {
+  t.addEventListener('click', () => selectTab(t.dataset.tab));
+});
+function selectTab(tab) {
+  currentTab = tab;
+  location.hash = tab;
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('sel', t.dataset.tab === tab));
+  render();
+}
+
+/* ---- data ---- */
+async function api(path, opts) {
+  const resp = await guardedFetch(API_BASE + path, opts);
+  if (!resp.ok) throw new Error(await resp.text());
+  return resp.json();
+}
+
+document.getElementById('exportReviewBtn')?.addEventListener('click', async () => {
+  const btn = document.getElementById('exportReviewBtn');
+  btn.disabled = true;
+  try {
+    const resp = await guardedFetch(API_BASE + '/api/review/export');
+    if (!resp.ok) throw new Error(await resp.text());
+    const blob = await resp.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+    a.href = url;
+    a.download = `litkb-review-export-${stamp}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    toast('已导出 review JSON');
+  } catch (e) {
+    toast('导出失败: ' + e.message);
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+async function loadStats() {
+  try {
+    const s = await api('/api/review/stats');
+    document.getElementById('stDocs').textContent = s.docs_pending ?? 0;
+    document.getElementById('stTerms').textContent = s.terms_pending ?? 0;
+    document.getElementById('stTermsOk').textContent = s.terms_approved ?? 0;
+    document.getElementById('cntDocs').textContent = s.docs_pending ? `(${s.docs_pending})` : '';
+    document.getElementById('cntTerms').textContent = s.terms_pending ? `(${s.terms_pending})` : '';
+  } catch (e) { /* offline */ }
+}
+
+const offlineHTML = `<div class="empty"><span class="big">⚠</span>无法连接后端 API(<span class="mono">${esc(API_BASE)}</span>)。<br>请先启动 <span class="mono">uvicorn server:app --port 8000</span>,并确认 SETTINGS 里的地址。</div>`;
+
+async function render() {
+  activeId = null;
+  listPane.innerHTML = `<div class="li-empty">加载中…</div>`;
+  panel.innerHTML = '';
+  if (currentTab === 'docs') return renderDocs();
+  return renderTerms();
+}
+
+/* ---- sidebar list (rows) + selection ----
+   The list lives in the sidebar; clicking a row renders that one item's
+   full editable card (docCard / termCard, unchanged) into the detail pane
+   and wires it (wireDoc / wireTerm, unchanged). */
+function renderList(kind, items) {
+  listPane.innerHTML = items.map(it => {
+    const id = esc(String(it.id));
+    const modeCls = it.mode === 'deterministic' ? 'det' : 'unc';
+    const modeLab = it.mode === 'deterministic' ? '确定性' : '不确定性';
+    if (kind === 'docs') {
+      const tier = it.evidence_tier ? `<span class="badge tier">${esc(String(it.evidence_tier).toUpperCase())}</span>` : '';
+      return `<div class="li-row" data-kind="docs" data-id="${id}">
+        <div class="li-head"><span class="badge ${modeCls}">${modeLab}</span>${tier}<span class="li-id">DOC #${esc(String(it.doc_id ?? '—'))}</span></div>
+        <div class="li-title">${esc(it.title || '(未抽取标题)')}</div></div>`;
+    }
+    return `<div class="li-row" data-kind="terms" data-id="${id}">
+      <div class="li-head"><span class="badge ${modeCls}">${modeLab}</span><span class="li-id">${esc(it.category || 'candidate')}</span></div>
+      <div class="li-title">${esc(it.canonical || it.term || '')}</div></div>`;
+  }).join('');
+  listPane.querySelectorAll('.li-row').forEach(row => {
+    row.addEventListener('click', () => {
+      if (row.dataset.kind === 'docs') selectDoc(row.dataset.id);
+      else selectTerm(row.dataset.id);
+    });
+  });
+}
+function markActive() {
+  listPane.querySelectorAll('.li-row').forEach(r => r.classList.toggle('active', r.dataset.id === String(activeId)));
+}
+function selectDoc(id) {
+  activeId = String(id); markActive();
+  const it = docItems.find(x => String(x.id) === String(id));
+  if (!it) return;
+  panel.innerHTML = docCard(it); panel.scrollTop = 0; wireDoc(it.id);
+}
+function selectTerm(id) {
+  activeId = String(id); markActive();
+  const it = termItems.find(x => String(x.id) === String(id));
+  if (!it) return;
+  panel.innerHTML = termCard(it); panel.scrollTop = 0; wireTerm(it.id);
+}
+function detailHint(text) {
+  panel.innerHTML = `<div class="empty"><span class="big">←</span>${text}</div>`;
+}
+
+/* ---- documents tab ---- */
+async function renderDocs() {
+  let items;
+  try { items = await api('/api/review/queue?status=pending'); }
+  catch (e) { listPane.innerHTML = ''; panel.innerHTML = offlineHTML; return; }
+
+  docItems = items;
+  if (!items.length) {
+    listPane.innerHTML = `<div class="li-empty">没有待审文档</div>`;
+    panel.innerHTML = `<div class="empty"><span class="big">✓</span>没有待审文档。<br>到 <a href="ingest.html">INGEST</a> 上传一篇,处理完会出现在这里。</div>`;
+    return;
+  }
+  renderList('docs', items);
+  detailHint('从左侧选择一篇文档开始审核。');
+}
+
+function claimKind(c) {
+  const text = String((c && c.statement) || '').toLowerCase();
+  if (/western|blot|edu|label|assay|analysis|analy|measure|detect|检测|测量|分析|标记|方法|实验|使用/.test(text)) return '方法';
+  if (/disease|degeneration|obesity|diabetes|疾病|退变|肥胖|糖尿病|恶性/.test(text)) return '疾病';
+  if (/pathway|signaling|通路|信号|cascade/.test(text)) return '通路';
+  if (/increase|decrease|enhance|reduce|promote|inhibit|提高|降低|增强|抑制|减少|促进/.test(text)) return '结果';
+  if (/through|mediate|induce|cause|trigger|regulat|通过|介导|导致|诱导|调控|依赖/.test(text)) return '机制';
+  return '声明';
+}
+
+function claimKey(c, idx) {
+  return String((c && (c.claim_id ?? c.id)) ?? idx);
+}
+
+function docCard(it) {
+  const modeCls = it.mode === 'deterministic' ? 'det' : 'unc';
+  const modeLab = it.mode === 'deterministic' ? '确定性' : '不确定性';
+  const claims = (it.claims || []);
+  const km = it.keywords_mined || {};
+  const kwAdded = km.added || [];
+  const authors = (it.authors || []).join(', ');
+  const affils = (it.affiliations || []).join(', ');
+  const keywords = (it.keywords || []).join(', ');
+  const axis = it.axis || 'mechanical';
+  const axisOpt = (v, lab) => `<option value="${v}"${axis === v ? ' selected' : ''}>${lab}</option>`;
+  return `
+  <div class="card" id="doc-${esc(it.id)}">
+    <div class="c-top">
+      <div class="c-title">${esc(it.title || '(未抽取标题)')}</div>
+      <span class="badge ${modeCls}">${modeLab}</span>
+      ${it.evidence_tier ? `<span class="badge tier">${esc(String(it.evidence_tier).toUpperCase())}</span>` : ''}
+    </div>
+    <div class="meta-row">
+      <span>DOC #${esc(it.doc_id ?? '—')}</span>
+      <span>${it.n_chunks ?? '—'} chunks</span>
+      <span>${it.claims_count ?? 0} claims</span>
+      <span style="color:var(--stamp)">↓ 入库前可编辑以下内容</span>
+    </div>
+
+    <div class="doc-edit">
+      <div class="fld span2"><label>TITLE — 标题</label><input data-f="title" value="${esc(it.title || '')}"></div>
+      <div class="fld span2"><label>AUTHORS — 作者(逗号分隔)</label><input data-f="authors" value="${esc(authors)}"></div>
+      <div class="fld span2"><label>AFFILIATIONS — 单位(逗号分隔)</label><input data-f="affiliations" value="${esc(affils)}"></div>
+      <div class="fld"><label>VENUE — 期刊/会议</label><input data-f="venue" value="${esc(it.venue || '')}"></div>
+      <div class="fld"><label>YEAR — 年份</label><input data-f="year" value="${esc(it.year ?? '')}"></div>
+      <div class="fld"><label>DOI</label><input data-f="doi" value="${esc(it.doi || '')}"></div>
+      <div class="fld"><label>AXIS — 轴向</label>
+        <select data-f="axis">${axisOpt('mechanical', 'mechanical')}${axisOpt('outcome', 'outcome')}${axisOpt('coupled', 'coupled')}</select>
+      </div>
+      <div class="fld"><label>METHOD — 方法</label><input data-f="method" value="${esc(it.method || 'uploaded')}"></div>
+      <div class="fld span2"><label>KEYWORDS — 关键词(逗号分隔)</label><input data-f="keywords" value="${esc(keywords)}"></div>
+      <div class="fld span2"><label>ABSTRACT — 摘要</label><textarea data-f="abstract" rows="4">${esc(it.abstract || '')}</textarea></div>
+    </div>
+
+    ${kwAdded.length ? `<div class="kw">${kwAdded.map(k => `<span class="chip">⌗ ${esc(k)}</span>`).join('')}</div>` : ''}
+    ${claims.length ? `
+      <div class="claims-mini">
+        <div class="cm-head">EXTRACTED CLAIMS — 抽取声明(预览,可编辑)</div>
+        ${claims.map((c, idx) => `
+          <div class="claim-li" data-claim-row data-claim-id="${esc(claimKey(c, idx))}" data-claim-index="${idx}" data-original="${esc(c.statement || '')}">
+            <span class="ct" title="${esc((c.tier || c.aggregate_tier || '').toString())}">${esc(claimKind(c))}</span>
+            <div class="claim-edit">
+              <textarea data-claim-statement rows="2">${esc(c.statement || '')}</textarea>
+              <div class="claim-reason" hidden>
+                <label>修改原因</label>
+                <textarea data-claim-reason rows="2" placeholder="说明为什么修改这条 claim"></textarea>
+              </div>
+            </div>
+          </div>`).join('')}
+      </div>` : ''}
+    <div class="row-actions">
+      <button class="btn approve" data-act="approve">✓ 保存并批准入库</button>
+      <button class="btn reject" data-act="reject">✕ 驳回</button>
+    </div>
+  </div>`;
+}
+
+function wireDoc(id) {
+  const card = document.getElementById('doc-' + id);
+  if (!card) return;
+  const readEdits = () => {
+    const get = (f) => {
+      const el = card.querySelector(`[data-f="${f}"]`);
+      return el ? el.value.trim() : '';
+    };
+    const list = (f) => get(f).split(',').map(s => s.trim()).filter(Boolean);
+    const yearRaw = get('year');
+    const year = yearRaw ? parseInt(yearRaw, 10) : null;
+    return {
+      title: get('title') || null,
+      authors: list('authors'),
+      affiliations: list('affiliations'),
+      venue: get('venue') || null,
+      year: (year && !isNaN(year)) ? year : null,
+      doi: get('doi') || null,
+      axis: get('axis') || null,
+      method: get('method') || null,
+      keywords: list('keywords'),
+      abstract: get('abstract') || null,
+    };
+  };
+  const updateClaimState = (row) => {
+    const statementEl = row.querySelector('[data-claim-statement]');
+    const reasonBox = row.querySelector('.claim-reason');
+    const changed = (statementEl.value.trim() !== (row.dataset.original || '').trim());
+    row.classList.toggle('dirty', changed);
+    if (reasonBox) reasonBox.hidden = !changed;
+  };
+  card.querySelectorAll('[data-claim-row]').forEach(row => {
+    const statementEl = row.querySelector('[data-claim-statement]');
+    if (!statementEl) return;
+    statementEl.addEventListener('input', () => updateClaimState(row));
+    updateClaimState(row);
+  });
+  const readClaimEdits = () => {
+    const changes = [];
+    card.querySelectorAll('[data-claim-row]').forEach(row => {
+      const statementEl = row.querySelector('[data-claim-statement]');
+      const reasonEl = row.querySelector('[data-claim-reason]');
+      if (!statementEl) return;
+      const original = (row.dataset.original || '').trim();
+      const statement = statementEl.value.trim();
+      if (statement === original) return;
+      const reason = reasonEl ? reasonEl.value.trim() : '';
+      if (!reason) throw new Error('请填写 claim 修改原因');
+      changes.push({
+        claim_id: row.dataset.claimId,
+        index: parseInt(row.dataset.claimIndex || '0', 10),
+        original_statement: original,
+        statement,
+        reason,
+      });
+    });
+    return changes;
+  };
+  card.querySelectorAll('[data-act]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const action = btn.dataset.act;
+      let claimEdits;
+      try {
+        claimEdits = readClaimEdits();
+      } catch (e) {
+        toast(e.message);
+        return;
+      }
+      const payload = { action, reviewer: reviewer(), claim_edits: claimEdits };
+      if (action === 'approve') payload.edits = readEdits();
+      card.querySelectorAll('button,input,select,textarea').forEach(b => b.disabled = true);
+      try {
+        const r = await api('/api/review/document/' + id, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        if (action === 'approve') {
+          const rid = r.record_id ?? '';
+          toast(`已入库 — 查看记录`);
+          // 给一个直达 record 页的入口
+          const link = document.createElement('a');
+          link.href = 'paper.html?id=' + rid;
+          link.className = 'btn'; link.textContent = '→ 打开 RECORD';
+          card.querySelector('.row-actions').appendChild(link);
+        } else {
+          toast('已驳回');
+        }
+        card.classList.add('resolved');
+        setTimeout(() => { card.remove(); if (!panel.querySelector('.card')) renderDocs(); }, 600);
+        loadStats();
+      } catch (e) {
+        toast('操作失败: ' + e.message);
+        card.querySelectorAll('button,input,select,textarea').forEach(b => b.disabled = false);
+      }
+    });
+  });
+}
+
+/* ---- glossary candidates tab ---- */
+async function renderTerms() {
+  let items;
+  try { items = await api('/api/glossary/candidates?status=pending'); }
+  catch (e) { listPane.innerHTML = ''; panel.innerHTML = offlineHTML; return; }
+
+  termItems = items;
+  if (!items.length) {
+    listPane.innerHTML = `<div class="li-empty">没有待审术语</div>`;
+    panel.innerHTML = `<div class="empty"><span class="big">✓</span>没有待审术语候选。<br>ingest 处理文档时会挖掘候选词并送到这里。</div>`;
+    return;
+  }
+  renderList('terms', items);
+  detailHint('从左侧选择一个术语候选开始审核。');
+}
+
+function termCard(it) {
+  const modeCls = it.mode === 'deterministic' ? 'det' : 'unc';
+  const modeLab = it.mode === 'deterministic' ? '确定性' : '不确定性';
+  const aliases = (it.aliases || []).join(', ');
+  return `
+  <div class="term-card" id="term-${esc(it.id)}">
+    <div class="term-grid">
+      <div class="fld"><label>CANONICAL — 规范形</label><input data-f="canonical" value="${esc(it.canonical || it.term || '')}"></div>
+      <div class="fld"><label>CATEGORY — 类别</label><input data-f="category" value="${esc(it.category || 'candidate')}"></div>
+      <div class="fld"><label>ALIASES — 别名(逗号分隔)</label><input data-f="aliases" value="${esc(aliases)}"></div>
+      <div class="fld"><label>WEIGHT</label><input data-f="weight" value="${esc(it.weight ?? 0.5)}"></div>
+    </div>
+    <div class="term-meta">
+      <span class="badge ${modeCls}">${modeLab}</span>
+      &nbsp; 来源:${esc(it.source_title || ('DOC #' + (it.source_doc_id ?? '—')))}
+      ${it.df ? ` · DF ${esc(it.df)}` : ''}
+      ${it.term && it.term !== it.canonical ? ` · 原候选 “${esc(it.term)}”` : ''}
+      ${it.reason ? `<div class="reason">LLM 理由:${esc(it.reason)}</div>` : ''}
+    </div>
+    <div class="row-actions">
+      <button class="btn approve" data-act="approve">✓ 批准写入字典</button>
+      <button class="btn reject" data-act="reject">✕ 驳回</button>
+    </div>
+  </div>`;
+}
+
+function wireTerm(id) {
+  const card = document.getElementById('term-' + id);
+  if (!card) return;
+  const read = () => {
+    const get = (f) => card.querySelector(`[data-f="${f}"]`).value.trim();
+    const aliases = get('aliases').split(',').map(s => s.trim()).filter(Boolean);
+    const weight = parseFloat(get('weight'));
+    return {
+      canonical: get('canonical'),
+      category: get('category') || 'candidate',
+      aliases,
+      weight: isNaN(weight) ? 0.5 : weight,
+    };
+  };
+  card.querySelectorAll('[data-act]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const action = btn.dataset.act;
+      const body = action === 'approve'
+        ? { action, ...read(), reviewer: reviewer() }
+        : { action, reviewer: reviewer() };
+      card.querySelectorAll('button').forEach(b => b.disabled = true);
+      try {
+        const r = await api('/api/glossary/candidates/' + id, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        if (action === 'approve') {
+          const added = (r.added && r.added.length) ? `“${r.added.join('，')}”` : '(已存在,幂等)';
+          toast(`已写入字典 ${added} · glossary v${r.new_version}`);
+        } else {
+          toast('已驳回该候选');
+        }
+        card.classList.add('resolved');
+        setTimeout(() => { card.remove(); if (!panel.querySelector('.term-card')) renderTerms(); }, 350);
+        loadStats();
+      } catch (e) {
+        toast('操作失败: ' + e.message);
+        card.querySelectorAll('button').forEach(b => b.disabled = false);
+      }
+    });
+  });
+}
+
+/* ---- init ---- */
+document.querySelectorAll('.tab').forEach(t => t.classList.toggle('sel', t.dataset.tab === currentTab));
+loadStats();
+render();
+window.addEventListener('hashchange', () => {
+  const tab = (location.hash.replace('#', '') === 'terms') ? 'terms' : 'docs';
+  if (tab !== currentTab) selectTab(tab);
+});
+</script>
+<script type="module">
+  import { requireLogin, logout } from "./auth-guard.js";
+  await requireLogin();
+
+  window.logout = logout;
+</script>
+</body>
+</html>

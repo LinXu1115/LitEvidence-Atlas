@@ -1,0 +1,5 @@
+version: 1
+name: generic-research-domain
+language: [en, zh]
+owner: local-operator
+description: Domain-neutral starter pack for building a literature evidence atlas. Replace the glossary, evidence tiers, scoring rules, and prompts with the vocabulary of your selected field before production use.

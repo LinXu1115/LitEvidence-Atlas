@@ -1,0 +1,16 @@
+{
+  "$id": "method.v1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "研究方法描述:文献采用了什么研究设计",
+  "type": "object",
+  "required": ["design", "sample_size", "source_span", "confidence"],
+  "additionalProperties": false,
+  "properties": {
+    "design":      {"type": "string", "description": "研究设计,如 controlled experiment / case study"},
+    "sample_size": {"type": ["integer", "string", "null"], "description": "样本规模;无法确定填 null"},
+    "subjects":    {"type": "string", "description": "研究对象,如 professional developers / students"},
+    "duration":    {"type": ["string", "null"], "description": "研究持续时长"},
+    "source_span": {"type": "string", "description": "支撑的原文逐字片段(≤40词)"},
+    "confidence":  {"type": "number", "minimum": 0, "maximum": 1}
+  }
+}

@@ -1,0 +1,27 @@
+version: 1
+tiers:
+  - id: L1
+    label: "established"
+    criteria: ["multiple independent studies", "cross-model support"]
+  - id: L2
+    label: "strong"
+    criteria: ["multiple studies", "partially clarified mechanism"]
+  - id: L3
+    label: "moderate"
+    criteria: ["limited studies", "single major model"]
+  - id: L4
+    label: "exploratory"
+    criteria: ["single group", "contested or early-stage"]
+  - id: L5
+    label: "refuted"
+    criteria: ["retracted", "refuted"]
+classifier_hints:
+  L1: ["multiple independent", "systematic", "established"]
+  L2: ["we found", "demonstrated", "showed"]
+  L3: ["suggest", "indicate", "may"]
+  L4: ["hypothesis", "controversial", "paradox"]
+  L5: ["retracted", "refuted"]
+aggregation:
+  rule: best_tier_with_count
+  conflict_flag: true
+  claim_schema: claim.v1
