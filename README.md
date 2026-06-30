@@ -2,9 +2,13 @@
 
 LitEvidence Atlas is a domain-neutral workflow for turning papers and local PDFs into a reviewable evidence base. It keeps the pipeline reusable: you choose the field, define the vocabulary, fill in model/API settings, ingest documents, review extracted claims, and browse the resulting evidence graph.
 
-![Workflow](docs/images/workflow.png)
+![Demo cover showing the literature shelf concept](docs/images/cover-demo.png)
+
+The screenshots below come from an example demo deck. Treat the field-specific wording inside the images as replaceable sample material; the project files themselves are set up as a domain-neutral template.
 
 ## What this package does
+
+![Relationships can be inferred between papers](docs/images/relations-between-papers.png)
 
 1. Collect papers or PDFs for a focused research question.
 2. Parse documents into text and structured chunks.
@@ -12,6 +16,12 @@ LitEvidence Atlas is a domain-neutral workflow for turning papers and local PDFs
 4. Extract claims with source spans and confidence labels.
 5. Review uncertain terms and claims before reuse.
 6. Browse, search, and inspect relations in the local web app.
+
+![A catalog of evidence records rather than a plain file folder](docs/images/catalog-not-folder.png)
+
+![Ten-stage pipeline overview](docs/images/workflow.png)
+
+![Five model-assisted stages and five deterministic stages](docs/images/five-model-stages.png)
 
 ## Start locally
 
@@ -28,6 +38,8 @@ macOS/Linux:
 ```
 
 Then open <http://127.0.0.1:8000>. For a no-API smoke test, keep `LITKB_853_MOCK=1` in `LibKb-main/.env`. For real parsing and extraction, fill the API fields below and restart the app.
+
+![Local start, upload, review, and export flow](docs/images/click-to-start.png)
 
 ## Choose your domain first
 
@@ -76,6 +88,8 @@ Do not commit real keys. Keep public templates at `待补充` and use a private 
 5. Adjust prompts, scoring, and evidence tiers.
 6. Re-run the batch, then scale to the full corpus.
 7. Use the Relations view to inspect links between claims, entities, methods, and outcomes.
+
+![Evidence records, supporting claims, reading assistant, and hidden relation analysis](docs/images/hidden-beneath.png)
 
 ## Repository layout
 
